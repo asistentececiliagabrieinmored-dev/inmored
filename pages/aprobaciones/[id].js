@@ -2,6 +2,17 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
+import { sincronizarCarpetaDrive } from '../../lib/driveCliente';
+
+// Motivos cortos cuando la captación no se completa (la carpeta de Drive
+// pasa a Captaciones / Cerradas / Captación incompleta).
+const MOTIVOS_INCOMPLETA = [
+  { valor: 'falta_documentacion', label: 'Faltó documentación' },
+  { valor: 'propietario_no_firmo', label: 'El propietario no firmó' },
+  { valor: 'otra_inmobiliaria', label: 'La captó otra inmobiliaria' },
+  { valor: 'precio_fuera_mercado', label: 'Precio fuera de mercado' },
+  { valor: 'otro', label: 'Otro' },
+];
 
 const DOC_LABELS = {
   alodial: 'Folio real / Alodial',
@@ -26,6 +37,8 @@ export default function DetalleSolicitud() {
   const [mostrarRechazar, setMostrarRechazar] = useState(false);
   const [textoObservacion, setTextoObservacion] = useState('');
   const [textoMotivo, setTextoMotivo] = useState('');
+  const [motivoCierre, setMotivoCierre] = useState('');
+  const [creandoCarpeta, setCreandoCarpeta] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState('');
   const [mensajeExito, setMensajeExito] = useState('');
@@ -46,7 +59,7 @@ export default function DetalleSolicitud() {
       .from('solicitudes_captacion')
       .select(
         `id, estado, fecha_envio, dimensiones, dormitorios, banos, garajes, descripcion,
-         motivo_rechazo, propietario_id, tipo_inmueble_id, tipo_transaccion_id,
+         motivo_rechazo, motivo_cierre, carpeta_drive_url, propietario_id, tipo_inmueble_id, tipo_transaccion_id,
          nombre_inmueble, ubicacion, precio_referencia,
          tipo_inmueble:tipos_inmueble(nombre),
          tipo_transaccion:tipos_transaccion(nombre),
@@ -85,7 +98,7 @@ export default function DetalleSolicitud() {
     setError('');
     setProcesando(true);
     try {
-      const { error: errorInmueble } = await supabase.from('inmuebles').insert({
+      const { data: inmuebleNuevo, error: errorInmueble } = await supabase.from('inmuebles').insert({
         solicitud_id: solicitud.id,
         propietario_id: solicitud.propietario_id,
         asesor_captador_id: solicitud.asesor.id,
@@ -100,7 +113,7 @@ export default function DetalleSolicitud() {
         ubicacion: solicitud.ubicacion,
         precio_venta: solicitud.precio_referencia,
         estado: 'disponible',
-      });
+      }).select('id').single();
       if (errorInmueble) throw errorInmueble;
 
       const { error: errorUpdate } = await supabase
@@ -109,8 +122,12 @@ export default function DetalleSolicitud() {
         .eq('id', solicitud.id);
       if (errorUpdate) throw errorUpdate;
 
+      // La carpeta de Drive pasa al inmueble (la crea si todavía no existía).
+      const drive = await sincronizarCarpetaDrive({ inmuebleId: inmuebleNuevo.id });
+
       setMensajeExito(
-        'Solicitud aprobada. El inmueble ya fue creado en el sistema (queda pendiente que el asesor complete zona, ubicación, precio y fotos).'
+        'Solicitud aprobada. El inmueble ya fue creado en el sistema (queda pendiente que el asesor complete zona, ubicación, precio y fotos).' +
+          (drive.error ? ` Aviso: no se pudo preparar la carpeta de Google Drive (${drive.error}).` : '')
       );
       cargarTodo();
     } catch (err) {
@@ -160,16 +177,28 @@ export default function DetalleSolicitud() {
       setError('Escribe el motivo antes de rechazar la solicitud.');
       return;
     }
+    if (!motivoCierre) {
+      setError('Elige el motivo principal del rechazo.');
+      return;
+    }
     setError('');
     setProcesando(true);
     try {
       const { error: errorUpdate } = await supabase
         .from('solicitudes_captacion')
-        .update({ estado: 'rechazado', motivo_rechazo: textoMotivo })
+        .update({ estado: 'rechazado', motivo_rechazo: textoMotivo, motivo_cierre: motivoCierre })
         .eq('id', solicitud.id);
       if (errorUpdate) throw errorUpdate;
 
-      setMensajeExito('Solicitud rechazada.');
+      // Mueve la carpeta de Drive a Cerradas / Captación incompleta.
+      const drive = solicitud.carpeta_drive_url
+        ? await sincronizarCarpetaDrive({ solicitudId: solicitud.id })
+        : {};
+
+      setMensajeExito(
+        'Solicitud rechazada.' +
+          (drive.error ? ` Aviso: no se pudo mover la carpeta de Google Drive (${drive.error}).` : '')
+      );
       setMostrarRechazar(false);
       cargarTodo();
     } catch (err) {
@@ -177,6 +206,18 @@ export default function DetalleSolicitud() {
     } finally {
       setProcesando(false);
     }
+  }
+
+  async function handleCrearCarpeta() {
+    setError('');
+    setCreandoCarpeta(true);
+    const drive = await sincronizarCarpetaDrive({ solicitudId: solicitud.id });
+    setCreandoCarpeta(false);
+    if (drive.error) {
+      setError(`No se pudo crear la carpeta de Google Drive: ${drive.error}`);
+      return;
+    }
+    cargarTodo();
   }
 
   if (cargandoUsuario || cargando) {
@@ -247,6 +288,23 @@ export default function DetalleSolicitud() {
             </p>
             <p><b>Descripción:</b> {solicitud.descripcion || '—'}</p>
             <p><b>Asesor:</b> {solicitud.asesor?.nombre || solicitud.asesor?.email}</p>
+            <p>
+              <b>Carpeta de Drive:</b>{' '}
+              {solicitud.carpeta_drive_url ? (
+                <a href={solicitud.carpeta_drive_url} target="_blank" rel="noreferrer">
+                  Abrir carpeta
+                </a>
+              ) : (
+                <button
+                  onClick={handleCrearCarpeta}
+                  disabled={creandoCarpeta}
+                  className="btn-secondary"
+                  style={{ width: 'auto', padding: '4px 10px' }}
+                >
+                  {creandoCarpeta ? 'Creando...' : 'Crear carpeta en Drive'}
+                </button>
+              )}
+            </p>
           </div>
 
           <div className="form-section">
@@ -282,6 +340,12 @@ export default function DetalleSolicitud() {
           {solicitud.motivo_rechazo && (
             <div className="form-section">
               <h3>Motivo de rechazo</h3>
+              {solicitud.motivo_cierre && (
+                <p><b>
+                  {MOTIVOS_INCOMPLETA.find((m) => m.valor === solicitud.motivo_cierre)?.label ||
+                    solicitud.motivo_cierre}
+                </b></p>
+              )}
               <p>{solicitud.motivo_rechazo}</p>
             </div>
           )}
@@ -338,7 +402,14 @@ export default function DetalleSolicitud() {
 
             {mostrarRechazar && (
               <div>
-                <label>Motivo del rechazo</label>
+                <label>Motivo principal</label>
+                <select value={motivoCierre} onChange={(e) => setMotivoCierre(e.target.value)}>
+                  <option value="">Selecciona...</option>
+                  {MOTIVOS_INCOMPLETA.map((m) => (
+                    <option key={m.valor} value={m.valor}>{m.label}</option>
+                  ))}
+                </select>
+                <label>Detalle del rechazo</label>
                 <textarea
                   value={textoMotivo}
                   onChange={(e) => setTextoMotivo(e.target.value)}

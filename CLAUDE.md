@@ -45,6 +45,18 @@ InmoRed es una plataforma de gestión inmobiliaria para una agencia pequeña en 
 
 **Sección Redes Sociales (independiente de `inmuebles`):** tablas `material_redes` y `material_redes_imagenes` (`supabase/redes_sociales.sql`, corrido el 2026-10-16). No lee ni escribe la tabla `inmuebles`: solo contiene lo que se carga desde esa sección. Imágenes en el bucket público `documentos` (carpeta `material-redes/`). Reglas en la base de datos: todos ven y cargan; editan autor o gerente; solo el gerente cambia `disponible` (trigger). Funciones auxiliares `usuario_actual_id()` y `es_gerente_operaciones()`. Usa su propio estilo (`styles/RedesSociales.module.css`, tipografía Manrope) basado en los mockups aprobados por Romano. Cada inmueble indica si es captación InmoRed o externa (`captacion_inmored`) y el nombre/teléfono del captador (obligatorios); las de InmoRed muestran el logo oficial (`public/logo-inmored.svg`, extraído vectorialmente del manual de marca, versión vertical sin alterar, mínimo 25 px de alto) sobre la foto y las externas una etiqueta "Externa". Ver `supabase/redes_sociales_captacion.sql`. ⚠️ No confundir con la tabla `publicaciones_redes`, que ya existía (vacía, sin uso en el código) y es otra cosa: registro de en qué red se publicó un inmueble.
 
+## Carpetas de Google Drive por captación
+
+Cada captación tiene su carpeta en el Drive de la cuenta de Google de InmoRed, creada y movida por la app (`lib/googleDrive.js`, `pages/api/drive/carpeta.js`, `pages/api/google/*`). Estructura acordada con Romano (2026-12-12):
+
+`Captaciones / {Venta|Alquiler|Anticrético} / {Casa|Departamento|Terreno|Galpón|Local Comercial} / CAP-0012 - Nombre`, con subcarpetas `1. Copy` (Google Doc con los datos y la descripción), `2. Portada`, `3. Fotos con marca`, `4. Originales` (sin marca), `5. Videos`. Cerradas: `Captaciones / Cerradas / {Vendidas | No vendidas | Captación incompleta}`.
+
+- Se crea al registrar la solicitud (`nueva-solicitud.js`), para subir las originales y compartir solo esa carpeta con el diseñador. Al aprobar pasa al inmueble (mismo `carpeta_drive_id`). Rechazo → Captación incompleta (motivo en `solicitudes_captacion.motivo_cierre` + `motivo_rechazo`). Inmueble `cerrado` con `resultado_cierre` concretada → Vendidas, no_concretada → No vendidas (motivo y nota en la ficha); `historico` → Vendidas. Volver a disponible la devuelve a su lugar.
+- Código: `CAP-{id solicitud}`; inmuebles de carga histórica sin solicitud usan `INM-{id}`. Un inmueble con varias transacciones va solo en la principal. No hay carpeta "Sin marca" duplicada: compartir con externos será por un portal web futuro.
+- OAuth con permiso `drive.file` (la app solo ve lo que ella creó; por eso crea "Captaciones" ella misma). El refresh token vive en `integracion_google_drive` (RLS sin políticas, solo service role). El gerente conecta desde Aprobaciones. La app NUNCA borra nada en Drive.
+- Variables en Vercel: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, opcional `GOOGLE_CUENTA_PERMITIDA` (email de la cuenta de InmoRed). Redirect URI: `https://inmored-dusky.vercel.app/api/google/callback`. La app de Google Cloud debe estar "En producción" (en "Prueba" el permiso vence a los 7 días).
+- SQL: `supabase/google_drive_carpetas.sql`.
+
 ## Roles
 
 - **asesor**: capta inmuebles, sube documentación, gestiona sus propias solicitudes

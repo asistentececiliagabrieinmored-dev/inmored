@@ -2,6 +2,23 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
+import { sincronizarCarpetaDrive } from '../../lib/driveCliente';
+
+const ESTADOS_INMUEBLE = [
+  { valor: 'disponible', label: 'Disponible' },
+  { valor: 'en_proceso', label: 'En proceso' },
+  { valor: 'cerrado', label: 'Cerrado' },
+];
+
+// Motivos cuando se captó pero no se concretó la operación
+// (la carpeta de Drive pasa a Captaciones / Cerradas / No vendidas).
+const MOTIVOS_NO_CONCRETADA = [
+  { valor: 'vencio_contrato', label: 'Venció el contrato de captación' },
+  { valor: 'propietario_retiro', label: 'El propietario la retiró' },
+  { valor: 'vendio_por_su_cuenta', label: 'El propietario la vendió/alquiló por su cuenta' },
+  { valor: 'otra_inmobiliaria', label: 'La cerró otra inmobiliaria' },
+  { valor: 'otro', label: 'Otro' },
+];
 
 const BUCKET = 'documentos';
 
@@ -25,6 +42,14 @@ export default function DetalleInmueble() {
   const [longitud, setLongitud] = useState('');
   const [precioVenta, setPrecioVenta] = useState('');
   const [porcentajeComision, setPorcentajeComision] = useState('');
+
+  // Estado / cierre de la captación
+  const [estadoNuevo, setEstadoNuevo] = useState('');
+  const [resultadoCierre, setResultadoCierre] = useState('');
+  const [motivoCierre, setMotivoCierre] = useState('');
+  const [notaCierre, setNotaCierre] = useState('');
+  const [guardandoEstado, setGuardandoEstado] = useState(false);
+  const [sincronizandoDrive, setSincronizandoDrive] = useState(false);
 
   const [nuevoCopy, setNuevoCopy] = useState('');
   const [tipoArteNuevo, setTipoArteNuevo] = useState('resumen');
@@ -53,6 +78,7 @@ export default function DetalleInmueble() {
       .select(
         `id, nombre, ubicacion, latitud, longitud, precio_venta, porcentaje_comision, estado,
          zona_id, dimensiones, dormitorios, banos, garajes, descripcion,
+         carpeta_drive_url, resultado_cierre, motivo_cierre, nota_cierre,
          tipo_inmueble:tipos_inmueble(nombre),
          tipo_transaccion:tipos_transaccion(nombre),
          propietario:propietarios(nombre, telefono),
@@ -92,6 +118,10 @@ export default function DetalleInmueble() {
       setLongitud(inm.longitud || '');
       setPrecioVenta(inm.precio_venta || '');
       setPorcentajeComision(inm.porcentaje_comision || '');
+      setEstadoNuevo(inm.estado === 'historico' ? '' : inm.estado || '');
+      setResultadoCierre(inm.resultado_cierre || '');
+      setMotivoCierre(inm.motivo_cierre || '');
+      setNotaCierre(inm.nota_cierre || '');
     }
 
     setCargando(false);
@@ -123,6 +153,66 @@ export default function DetalleInmueble() {
       setError(err.message || 'Error al guardar los datos.');
     } finally {
       setGuardandoDatos(false);
+    }
+  }
+
+  async function handleCarpetaDrive() {
+    setError('');
+    setMensaje('');
+    setSincronizandoDrive(true);
+    const drive = await sincronizarCarpetaDrive({ inmuebleId: id });
+    setSincronizandoDrive(false);
+    if (drive.error) {
+      setError(`Google Drive: ${drive.error}`);
+      return;
+    }
+    setMensaje(drive.creada ? 'Carpeta de Google Drive creada.' : 'Carpeta de Google Drive actualizada.');
+    cargarTodo();
+  }
+
+  async function handleGuardarEstado(e) {
+    e.preventDefault();
+    setError('');
+    setMensaje('');
+    if (!estadoNuevo) {
+      setError('Elige el estado.');
+      return;
+    }
+    const cerrado = estadoNuevo === 'cerrado';
+    if (cerrado && !resultadoCierre) {
+      setError('Indica si la operación se concretó o no.');
+      return;
+    }
+    if (cerrado && resultadoCierre === 'no_concretada' && !motivoCierre) {
+      setError('Elige el motivo por el que no se concretó.');
+      return;
+    }
+    setGuardandoEstado(true);
+    try {
+      const { error: errorUpdate } = await supabase
+        .from('inmuebles')
+        .update({
+          estado: estadoNuevo,
+          resultado_cierre: cerrado ? resultadoCierre : null,
+          motivo_cierre: cerrado && resultadoCierre === 'no_concretada' ? motivoCierre : null,
+          nota_cierre: cerrado ? notaCierre || null : null,
+          fecha_cierre_captacion: cerrado ? new Date().toISOString() : null,
+        })
+        .eq('id', id);
+      if (errorUpdate) throw errorUpdate;
+
+      // Mueve la carpeta de Drive a donde corresponde según el nuevo estado.
+      let aviso = '';
+      if (inmueble.carpeta_drive_url) {
+        const drive = await sincronizarCarpetaDrive({ inmuebleId: id });
+        if (drive.error) aviso = ` Aviso: no se pudo mover la carpeta de Google Drive (${drive.error}).`;
+      }
+      setMensaje('Estado actualizado.' + aviso);
+      cargarTodo();
+    } catch (err) {
+      setError(err.message || 'Error al cambiar el estado.');
+    } finally {
+      setGuardandoEstado(false);
     }
   }
 
@@ -254,8 +344,74 @@ export default function DetalleInmueble() {
               <b>Garajes:</b> {inmueble.garajes ?? '—'}
             </p>
             <p><b>Descripción:</b> {inmueble.descripcion || '—'}</p>
+            <p>
+              <b>Carpeta de Drive:</b>{' '}
+              {inmueble.carpeta_drive_url && (
+                <a href={inmueble.carpeta_drive_url} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>
+                  Abrir carpeta
+                </a>
+              )}
+              <button
+                onClick={handleCarpetaDrive}
+                disabled={sincronizandoDrive}
+                className="btn-secondary"
+                style={{ width: 'auto', padding: '4px 10px' }}
+              >
+                {sincronizandoDrive
+                  ? 'Procesando...'
+                  : inmueble.carpeta_drive_url
+                  ? 'Actualizar nombre y ubicación'
+                  : 'Crear carpeta en Drive'}
+              </button>
+            </p>
           </div>
         </div>
+
+        {/* ESTADO DE LA CAPTACIÓN (solo gerente) */}
+        {rolNombre === 'gerente_operaciones' && (
+          <div className="card">
+            <h3 style={{ color: '#06416A', marginTop: 0 }}>Estado de la captación</h3>
+            <form onSubmit={handleGuardarEstado}>
+              <label>Estado</label>
+              <select value={estadoNuevo} onChange={(e) => setEstadoNuevo(e.target.value)}>
+                <option value="">Selecciona...</option>
+                {ESTADOS_INMUEBLE.map((s) => (
+                  <option key={s.valor} value={s.valor}>{s.label}</option>
+                ))}
+              </select>
+
+              {estadoNuevo === 'cerrado' && (
+                <>
+                  <label>¿Se concretó la operación?</label>
+                  <select value={resultadoCierre} onChange={(e) => setResultadoCierre(e.target.value)}>
+                    <option value="">Selecciona...</option>
+                    <option value="concretada">Sí, se vendió / alquiló / anticretizó</option>
+                    <option value="no_concretada">No, se captó pero no se concretó</option>
+                  </select>
+
+                  {resultadoCierre === 'no_concretada' && (
+                    <>
+                      <label>Motivo</label>
+                      <select value={motivoCierre} onChange={(e) => setMotivoCierre(e.target.value)}>
+                        <option value="">Selecciona...</option>
+                        {MOTIVOS_NO_CONCRETADA.map((m) => (
+                          <option key={m.valor} value={m.valor}>{m.label}</option>
+                        ))}
+                      </select>
+                    </>
+                  )}
+
+                  <label>Nota (opcional)</label>
+                  <textarea value={notaCierre} onChange={(e) => setNotaCierre(e.target.value)} />
+                </>
+              )}
+
+              <button type="submit" disabled={guardandoEstado}>
+                {guardandoEstado ? 'Guardando...' : 'Guardar estado'}
+              </button>
+            </form>
+          </div>
+        )}
 
         {/* ZONA, UBICACIÓN, PRECIO */}
         <div className="card">

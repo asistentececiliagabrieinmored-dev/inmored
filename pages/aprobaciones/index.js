@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
+import { estadoConexionDrive, iniciarConexionDrive } from '../../lib/driveCliente';
+
+const MENSAJES_DRIVE = {
+  conectado: 'Google Drive quedó conectado. Las captaciones nuevas ya crean su carpeta automáticamente.',
+  cancelado: 'Se canceló la conexión con Google Drive.',
+  'sin-token': 'Google no entregó el permiso permanente. Vuelve a intentar con "Conectar Google Drive".',
+  'cuenta-incorrecta': 'Esa no es la cuenta de Google de InmoRed. Conéctate con la cuenta de la empresa.',
+  error: 'No se pudo conectar Google Drive. Vuelve a intentarlo.',
+};
 
 const ESTADO_LABEL = {
   pendiente: 'Pendiente',
@@ -16,6 +25,26 @@ export default function Aprobaciones() {
   const [solicitudes, setSolicitudes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [filtro, setFiltro] = useState('pendiente');
+  const [drive, setDrive] = useState(null);
+  const [conectandoDrive, setConectandoDrive] = useState(false);
+
+  useEffect(() => {
+    if (cargandoUsuario || !sesion || rolNombre !== 'gerente_operaciones') return;
+    estadoConexionDrive().then(setDrive);
+  }, [cargandoUsuario, sesion, rolNombre]);
+
+  async function handleConectarDrive() {
+    setConectandoDrive(true);
+    const resp = await iniciarConexionDrive();
+    if (resp.url) {
+      window.location.href = resp.url;
+      return;
+    }
+    setDrive({ ...(drive || {}), error: resp.error });
+    setConectandoDrive(false);
+  }
+
+  const mensajeDrive = MENSAJES_DRIVE[router.query.drive];
 
   useEffect(() => {
     if (cargandoUsuario) return;
@@ -90,6 +119,44 @@ export default function Aprobaciones() {
 
       <div className="container">
         <h2>Aprobaciones de captación</h2>
+
+        {mensajeDrive && (
+          <div className="success-box" style={{ marginBottom: 16 }}>
+            <p style={{ margin: 0 }}>{mensajeDrive}</p>
+          </div>
+        )}
+
+        {drive && (
+          <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 200 }}>
+              <b style={{ color: '#06416A' }}>Google Drive:</b>{' '}
+              {drive.conectado ? (
+                <>
+                  conectado{drive.cuenta ? ` con ${drive.cuenta}` : ''}
+                  {drive.carpetaRaizUrl && (
+                    <>
+                      {' · '}
+                      <a href={drive.carpetaRaizUrl} target="_blank" rel="noreferrer">
+                        Abrir Captaciones
+                      </a>
+                    </>
+                  )}
+                </>
+              ) : (
+                'sin conectar (las carpetas de las captaciones no se crean)'
+              )}
+              {drive.error && <p className="error-text" style={{ margin: '4px 0 0' }}>{drive.error}</p>}
+            </div>
+            <button
+              onClick={handleConectarDrive}
+              disabled={conectandoDrive}
+              className={drive.conectado ? 'btn-secondary' : undefined}
+              style={{ width: 'auto' }}
+            >
+              {conectandoDrive ? 'Abriendo Google...' : drive.conectado ? 'Reconectar' : 'Conectar Google Drive'}
+            </button>
+          </div>
+        )}
 
         <div style={{ marginBottom: 16 }}>
           {['pendiente', 'devuelto', 'rechazado', 'aprobado', 'todas'].map((f) => (

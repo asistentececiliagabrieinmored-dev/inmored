@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
+import { sincronizarCarpetaDrive } from '../../lib/driveCliente';
 
 // Documentos requeridos según el tipo de transacción (nombre en la tabla tipos_transaccion)
 const DOCUMENTOS_POR_TRANSACCION = {
@@ -55,6 +56,7 @@ export default function NuevaSolicitud() {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [exito, setExito] = useState(false);
+  const [carpetaDrive, setCarpetaDrive] = useState(null); // { url } o { error }
 
   useEffect(() => {
     async function iniciar() {
@@ -183,6 +185,11 @@ export default function NuevaSolicitud() {
         if (errorDoc) throw errorDoc;
       }
 
+      // 5. Crear la carpeta de la captación en Google Drive. Si falla, la
+      // solicitud igual queda guardada; la carpeta se puede crear después.
+      const resultadoDrive = await sincronizarCarpetaDrive({ solicitudId: solicitud.id });
+      setCarpetaDrive(resultadoDrive);
+
       setExito(true);
     } catch (err) {
       setError(err.message || 'Ocurrió un error al guardar la solicitud.');
@@ -212,6 +219,22 @@ export default function NuevaSolicitud() {
               Tu solicitud de captación quedó registrada con estado <b>pendiente</b>. El
               gerente de operaciones tiene 48 horas para revisarla.
             </p>
+            {carpetaDrive?.url && (
+              <p>
+                Ya se creó su carpeta en Google Drive. Sube las fotos sin marca a la
+                subcarpeta <b>4. Originales</b>:{' '}
+                <a href={carpetaDrive.url} target="_blank" rel="noreferrer">
+                  Abrir carpeta
+                </a>
+              </p>
+            )}
+            {carpetaDrive?.error && (
+              <p style={{ color: '#b3261e' }}>
+                No se pudo crear la carpeta en Google Drive ({carpetaDrive.error}). La
+                solicitud sí quedó guardada; el gerente puede crear la carpeta desde la
+                solicitud.
+              </p>
+            )}
             <a href="/inmuebles" className="btn-secondary">
               Volver a inmuebles
             </a>
