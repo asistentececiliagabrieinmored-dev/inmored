@@ -383,7 +383,7 @@ async function procesarReferencia(usuario, chatId, mensaje) {
         'que le querés dar (vos elegís cuál, no hace falta el nombre real del cliente), Enter, y después qué ' +
         'está buscando. Ejemplo:\n\n' +
         '/requerimiento Cliente A - terreno Doble Vía\n' +
-        'Busca terreno en alquiler cerca de la avenida doble vía a la guardia, sin presupuesto definido'
+        'Busca terreno en alquiler en la zona Norte, cerca de la avenida doble vía a la guardia, hasta $us 1.500 al mes'
     );
     return;
   }
@@ -525,6 +525,32 @@ async function manejarNuevoRequerimiento(chatId, nombreRequerimiento, textoLibre
     console.error('Error llamando a Claude para requerimiento:', err);
   }
 
+  if (!datos) {
+    await enviarMensaje(chatId, 'No pude leer el requerimiento en este momento. Probá mandarlo de nuevo en un rato.');
+    return;
+  }
+
+  // La zona es obligatoria (igual que en la app): sin zona no se guarda y se
+  // le explica al asesor qué falta y cómo reenviarlo.
+  const nombresZonas = catalogos.zonas.map((z) => z.nombre).join(', ');
+  if (!datos.zonaIds || datos.zonaIds.length === 0) {
+    await enviarMensaje(
+      chatId,
+      `No guardé "${nombreRequerimiento}" porque le falta la zona.\n\n` +
+        `Zonas disponibles: ${nombresZonas}. Podés poner una o varias.\n\n` +
+        'Mandámelo de nuevo agregando la zona, por ejemplo:\n\n' +
+        `/requerimiento ${nombreRequerimiento}\n${textoLibre}. Zona: Norte`
+    );
+    return;
+  }
+
+  // Lo que no es obligatorio pero mejora el cruce: se guarda igual y se avisa.
+  const faltantes = [
+    datos.tipoTransaccionId ? null : 'tipo de transacción (venta, alquiler o anticrético)',
+    datos.tipoInmuebleId ? null : 'tipo de inmueble (casa, departamento, terreno…)',
+    datos.presupuestoMin || datos.presupuestoMax ? null : 'presupuesto',
+  ].filter(Boolean);
+
   const { data: requerimiento, error: errorInsert } = await supabaseAdmin
     .from('requerimientos')
     .insert({
@@ -571,6 +597,15 @@ async function manejarNuevoRequerimiento(chatId, nombreRequerimiento, textoLibre
   } catch (err) {
     console.error('Error buscando coincidencias para requerimiento nuevo:', err);
     await enviarMensaje(chatId, `Requerimiento guardado: "${nombreRequerimiento}".`);
+  }
+
+  if (faltantes.length > 0) {
+    await enviarMensaje(
+      chatId,
+      `Lo guardé, pero para que el cruce sea más preciso le falta: ${faltantes.join(', ')}.\n\n` +
+        'Sin ese dato se le ofrece cualquier opción. Podés completarlo en la app: ' +
+        `https://inmored-dusky.vercel.app/requerimientos/${requerimiento.id}`
+    );
   }
 }
 
@@ -659,9 +694,10 @@ async function manejarComando(chatId, texto, usuario, tieneAccesoVigente) {
         '\n\nComandos disponibles:\n/ayuda — este mensaje\n/estado — ver si tu acceso está activo\n' +
         '/coincidencias — ver las coincidencias actuales de todos tus requerimientos activos\n\n' +
         '/requerimiento — cargar lo que está buscando un cliente. Primera línea: nombre del requerimiento ' +
-        '(vos elegís cuál, no hace falta el nombre real del cliente). Resto: qué busca. Ejemplo:\n' +
+        '(vos elegís cuál, no hace falta el nombre real del cliente). Resto: qué busca. La zona es obligatoria ' +
+        '(podés poner varias); conviene incluir también transacción, tipo de inmueble y presupuesto. Ejemplo:\n' +
         '/requerimiento Cliente A - terreno Doble Vía\n' +
-        'Busca terreno en alquiler cerca de la avenida doble vía a la guardia, sin presupuesto definido'
+        'Busca terreno en alquiler en la zona Norte, cerca de la avenida doble vía a la guardia, hasta $us 1.500 al mes'
     );
     return;
   }
@@ -698,7 +734,7 @@ async function manejarComando(chatId, texto, usuario, tieneAccesoVigente) {
 
     const EJEMPLO_REQUERIMIENTO =
       '/requerimiento Cliente A - terreno Doble Vía\n' +
-      'Busca terreno en alquiler cerca de la avenida doble vía a la guardia, sin presupuesto definido';
+      'Busca terreno en alquiler en la zona Norte, cerca de la avenida doble vía a la guardia, hasta $us 1.500 al mes';
 
     if (!resto) {
       await enviarMensaje(
