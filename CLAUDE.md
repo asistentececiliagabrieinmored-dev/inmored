@@ -63,6 +63,12 @@ Cada captación tiene su carpeta en el Drive de la cuenta de Google de InmoRed, 
 - Clases utilitarias en `globals.css`: `solo-escritorio`, `solo-movil`, `chips-scroll` (pestañas deslizables), `acciones-fijas` + `acciones-botones` (Aprobar/Devolver/Rechazar fijos abajo), `boton-enviar-fijo` (botón de guardar de los formularios). Inputs a 16 px en el celular para que el iPhone no haga zoom.
 - App instalable (PWA): `public/manifest.webmanifest`, íconos en `public/iconos/` (fondo azul #06416A con el logo en blanco, generados desde `logo-inmored.svg`), etiquetas en `_document.js`. Sin service worker.
 
+## Imágenes: compresión al subir (2026-12-13)
+
+- `lib/comprimirImagen.js` achica en el navegador toda imagen antes de subirla a Supabase Storage (JPEG, no WebP, porque se descargan para publicar en redes). Perfiles: `foto` 1600 px / 82 %, `arte` 2048 px / 90 %, `documento` 2400 px / 85 %. GIF, SVG, PDF y Excel no se tocan; si el navegador no puede abrir la imagen (ej. HEIC) sube el original.
+- Usado en `inmuebles/[id].js` (fotos y artes), `carga-historica.js` (artes), `nueva-solicitud.js` (documentos fotografiados) y `FormularioMaterialRedes.js`.
+- Política acordada con Romano: los originales en alta calidad van a la carpeta de Drive de la captación (se suben a mano, la app no sube archivos a Drive); la app guarda solo las versiones livianas. Videos en YouTube no listado.
+
 ## Roles
 
 - **asesor**: capta inmuebles, sube documentación, gestiona sus propias solicitudes

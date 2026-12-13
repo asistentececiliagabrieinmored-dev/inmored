@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
+import { comprimirImagen } from '../../lib/comprimirImagen';
 
 const BUCKET = 'documentos';
 const ESTADOS_COMERCIALIZABLES = ['disponible', 'en_proceso'];
@@ -175,11 +176,12 @@ export default function CargaHistorica() {
     }
   }
 
-  async function handleSubirArte(file) {
-    if (!file || !nuevoInmuebleId) return;
+  async function handleSubirArte(archivo) {
+    if (!archivo || !nuevoInmuebleId) return;
     setError('');
     setSubiendoArte(true);
     try {
+      const file = await comprimirImagen(archivo, 'arte');
       const ruta = `inmuebles/${nuevoInmuebleId}/artes/${tipoArteNuevo}-${Date.now()}-${file.name}`;
       const { error: errorUpload } = await supabase.storage.from(BUCKET).upload(ruta, file);
       if (errorUpload) throw errorUpload;

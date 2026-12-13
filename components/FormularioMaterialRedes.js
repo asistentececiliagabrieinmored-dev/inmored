@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
 import estilos from '../styles/RedesSociales.module.css';
+import { comprimirImagen } from '../lib/comprimirImagen';
 
 // Material de marketing (artes y fotos para redes): bucket PÚBLICO.
 const BUCKET = 'documentos';
@@ -126,8 +127,9 @@ export default function FormularioMaterialRedes({ materialId }) {
     for (let orden = 0; orden < lista.length; orden++) {
       const item = lista[orden];
       if (item.archivo) {
-        const ruta = `material-redes/${id}/${tipo}s/${Date.now()}-${orden}-${nombreArchivoSeguro(item.archivo.name)}`;
-        const { error: errorUpload } = await supabase.storage.from(BUCKET).upload(ruta, item.archivo);
+        const archivo = await comprimirImagen(item.archivo, tipo === 'arte' ? 'arte' : 'foto');
+        const ruta = `material-redes/${id}/${tipo}s/${Date.now()}-${orden}-${nombreArchivoSeguro(archivo.name)}`;
+        const { error: errorUpload } = await supabase.storage.from(BUCKET).upload(ruta, archivo);
         if (errorUpload) throw errorUpload;
 
         const { data: urlPublica } = supabase.storage.from(BUCKET).getPublicUrl(ruta);

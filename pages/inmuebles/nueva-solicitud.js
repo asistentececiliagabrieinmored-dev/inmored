@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { sincronizarCarpetaDrive } from '../../lib/driveCliente';
+import { comprimirImagen } from '../../lib/comprimirImagen';
 
 // Documentos requeridos según el tipo de transacción (nombre en la tabla tipos_transaccion)
 const DOCUMENTOS_POR_TRANSACCION = {
@@ -164,8 +165,9 @@ export default function NuevaSolicitud() {
       const documentosRequeridos = DOCUMENTOS_POR_TRANSACCION[tipoTransaccionNombre] || [];
 
       for (const doc of documentosRequeridos) {
-        const file = archivos[doc.tipo];
-        if (!file) continue;
+        if (!archivos[doc.tipo]) continue;
+        // Las fotos de documentos se achican; los PDF y Excel quedan igual.
+        const file = await comprimirImagen(archivos[doc.tipo], 'documento');
 
         const rutaArchivo = `solicitudes/${solicitud.id}/${doc.tipo}-${Date.now()}-${file.name}`;
 

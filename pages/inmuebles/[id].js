@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
 import { sincronizarCarpetaDrive } from '../../lib/driveCliente';
+import { comprimirImagen } from '../../lib/comprimirImagen';
 
 const ESTADOS_INMUEBLE = [
   { valor: 'disponible', label: 'Disponible' },
@@ -216,11 +217,12 @@ export default function DetalleInmueble() {
     }
   }
 
-  async function handleSubirFoto(file) {
-    if (!file) return;
+  async function handleSubirFoto(archivo) {
+    if (!archivo) return;
     setError('');
     setSubiendoFoto(true);
     try {
+      const file = await comprimirImagen(archivo, 'foto');
       const ruta = `inmuebles/${id}/fotos/${Date.now()}-${file.name}`;
       const { error: errorUpload } = await supabase.storage.from(BUCKET).upload(ruta, file);
       if (errorUpload) throw errorUpload;
@@ -242,11 +244,12 @@ export default function DetalleInmueble() {
     }
   }
 
-  async function handleSubirArte(file) {
-    if (!file) return;
+  async function handleSubirArte(archivo) {
+    if (!archivo) return;
     setError('');
     setSubiendoArte(true);
     try {
+      const file = await comprimirImagen(archivo, 'arte');
       const ruta = `inmuebles/${id}/artes/${tipoArteNuevo}-${Date.now()}-${file.name}`;
       const { error: errorUpload } = await supabase.storage.from(BUCKET).upload(ruta, file);
       if (errorUpload) throw errorUpload;
