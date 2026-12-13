@@ -3,6 +3,7 @@ import {
   buscarCoincidenciasParaRequerimiento,
   criteriosDesdeRequerimiento,
   formatearResumenCoincidencias,
+  guardarCoincidenciasDeRequerimiento,
 } from '../../../lib/matching';
 
 const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -30,7 +31,7 @@ export default async function handler(req, res) {
   const { data: requerimiento } = await supabaseAdmin
     .from('requerimientos')
     .select(
-      'id, asesor_id, nombre_requerimiento, tipo_inmueble_id, tipo_transaccion_id, ubicacion_referencia, presupuesto_min, presupuesto_max, dormitorios_min'
+      'id, asesor_id, nombre_requerimiento, tipo_inmueble_id, tipo_transaccion_id, ubicacion_referencia, presupuesto_min, presupuesto_max, moneda, dormitorios_min'
     )
     .eq('id', requerimientoId)
     .maybeSingle();
@@ -51,6 +52,8 @@ export default async function handler(req, res) {
     supabaseAdmin,
     criteriosDesdeRequerimiento(requerimiento, zonaIds)
   );
+
+  await guardarCoincidenciasDeRequerimiento(supabaseAdmin, requerimiento.id, { inmuebles, referencias });
 
   if (inmuebles.length + referencias.length > 0) {
     const { data: asesor } = await supabaseAdmin

@@ -6,6 +6,8 @@ import {
   formatearResumenCoincidencias,
   formatearDetalleReferencia,
   criteriosDesdeRequerimiento,
+  guardarCoincidenciasDeCandidato,
+  guardarCoincidenciasDeRequerimiento,
 } from '../../lib/matching';
 
 // Un mensaje puede encadenar varias llamadas a Claude (extracción de datos +
@@ -218,8 +220,19 @@ function construirEsquemaRequerimiento({ tiposInmueble, tiposTransaccion, zonas 
       ubicacionReferencia: nullableString(
         'Ubicación específica mencionada (avenida, anillo, barrio puntual) que no sea exactamente una de las zonas listadas.'
       ),
-      presupuestoMin: nullableNumber('Presupuesto mínimo mencionado, en dólares.'),
-      presupuestoMax: nullableNumber('Presupuesto máximo mencionado, en dólares.'),
+      presupuestoMin: nullableNumber(
+        'Presupuesto mínimo mencionado, tal cual en la moneda que diga el cliente (no convertir).'
+      ),
+      presupuestoMax: nullableNumber(
+        'Presupuesto máximo mencionado, tal cual en la moneda que diga el cliente (no convertir).'
+      ),
+      presupuestoMoneda: {
+        type: 'string',
+        enum: ['usd', 'bob'],
+        description:
+          'Moneda del presupuesto: "bob" si habla de bolivianos (Bs, Bs., bolivianos), "usd" si habla de ' +
+          'dólares ($, $us, USD, dólares) o si no lo aclara.',
+      },
       dormitoriosMin: nullableNumber('Cantidad mínima de dormitorios mencionada.'),
       descripcion: { type: 'string', description: 'Resumen breve (1-2 frases) de otros detalles del requerimiento.' },
     },
@@ -230,6 +243,7 @@ function construirEsquemaRequerimiento({ tiposInmueble, tiposTransaccion, zonas 
       'ubicacionReferencia',
       'presupuestoMin',
       'presupuestoMax',
+      'presupuestoMoneda',
       'dormitoriosMin',
       'descripcion',
     ],
@@ -399,7 +413,7 @@ async function procesarReferencia(usuario, chatId, mensaje) {
 
   const fechaExpiracion = new Date(Date.now() + diasRetencion * 24 * 60 * 60 * 1000);
 
-  const { error: errorInsert } = await supabaseAdmin.from('referencias_externas').insert({
+  const { data: referenciaNueva, error: errorInsert } = await supabaseAdmin.from('referencias_externas').insert({
     origen: 'telegram_bot',
     cargado_por_usuario_id: usuario.id,
     telegram_chat_id: chatId,
@@ -417,7 +431,9 @@ async function procesarReferencia(usuario, chatId, mensaje) {
     contacto_nombre: datos?.contacto_nombre || null,
     contacto_telefono: datos?.contacto_telefono || null,
     fecha_expiracion: fechaExpiracion.toISOString(),
-  });
+  })
+    .select('id')
+    .single();
 
   if (errorInsert) {
     console.error('Error guardando referencia externa:', errorInsert);
@@ -436,6 +452,7 @@ async function procesarReferencia(usuario, chatId, mensaje) {
       moneda: datos?.moneda || null,
       dormitorios: datos?.dormitorios || null,
     });
+    await guardarCoincidenciasDeCandidato(supabaseAdmin, 'referencia_id', referenciaNueva.id, requerimientosCoincidentes);
 
     for (const req of requerimientosCoincidentes) {
       const { data: asesor } = await supabaseAdmin
@@ -518,6 +535,7 @@ async function manejarNuevoRequerimiento(chatId, nombreRequerimiento, textoLibre
       ubicacion_referencia: datos?.ubicacionReferencia || null,
       presupuesto_min: datos?.presupuestoMin || null,
       presupuesto_max: datos?.presupuestoMax || null,
+      moneda: datos?.presupuestoMoneda === 'bob' ? 'bob' : 'usd',
       dormitorios_min: datos?.dormitoriosMin || null,
       descripcion: datos?.descripcion || textoLibre,
     })
@@ -544,8 +562,10 @@ async function manejarNuevoRequerimiento(chatId, nombreRequerimiento, textoLibre
       ubicacionReferencia: datos?.ubicacionReferencia,
       presupuestoMin: datos?.presupuestoMin,
       presupuestoMax: datos?.presupuestoMax,
+      presupuestoMoneda: datos?.presupuestoMoneda === 'bob' ? 'bob' : 'usd',
       dormitoriosMin: datos?.dormitoriosMin,
     });
+    await guardarCoincidenciasDeRequerimiento(supabaseAdmin, requerimiento.id, { inmuebles, referencias });
 
     await enviarMensaje(chatId, formatearResumenCoincidencias(nombreRequerimiento, inmuebles, referencias));
   } catch (err) {
@@ -563,7 +583,7 @@ async function manejarVerCoincidencias(chatId, usuario) {
     .from('requerimientos')
     .select(
       'id, nombre_requerimiento, tipo_inmueble_id, tipo_transaccion_id, ubicacion_referencia, ' +
-        'presupuesto_min, presupuesto_max, dormitorios_min'
+        'presupuesto_min, presupuesto_max, moneda, dormitorios_min'
     )
     .eq('asesor_id', usuario.id)
     .eq('estado', 'activo')
@@ -595,6 +615,7 @@ async function manejarVerCoincidencias(chatId, usuario) {
           supabaseAdmin,
           criteriosDesdeRequerimiento(req, zonaIds)
         );
+        await guardarCoincidenciasDeRequerimiento(supabaseAdmin, req.id, { inmuebles, referencias });
         return { req, inmuebles, referencias };
       } catch (err) {
         console.error(`Error buscando coincidencias del requerimiento ${req.id}:`, err);

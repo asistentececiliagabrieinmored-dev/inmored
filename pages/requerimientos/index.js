@@ -2,13 +2,23 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
+import { cargarTipoCambio, formatearMonto, recalcularCoincidencias } from '../../components/Coincidencias';
+
+// Los requerimientos activos cuyo cruce tiene más de estas horas se
+// recalculan solos (de a pocos) al abrir el listado, para que los
+// contadores estén al día sin gastar de más.
+const HORAS_PARA_RECALCULAR = 12;
+const MAXIMO_RECALCULOS_POR_VISITA = 10;
 
 export default function Requerimientos() {
   const router = useRouter();
-  const { cargando: cargandoUsuario, sesion } = useUsuarioActual();
+  const { cargando: cargandoUsuario, sesion, rolNombre } = useUsuarioActual();
   const [requerimientos, setRequerimientos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [filtro, setFiltro] = useState('activo');
+  const [conteos, setConteos] = useState({});
+  const [actualizando, setActualizando] = useState(false);
+  const [tipoCambio, setTipoCambio] = useState(null);
 
   useEffect(() => {
     if (cargandoUsuario) return;
@@ -24,7 +34,8 @@ export default function Requerimientos() {
     let query = supabase
       .from('requerimientos')
       .select(
-        `id, nombre_requerimiento, ubicacion_referencia, presupuesto_min, presupuesto_max, dormitorios_min, estado, fecha_creacion,
+        `id, nombre_requerimiento, ubicacion_referencia, presupuesto_min, presupuesto_max, moneda, dormitorios_min, estado,
+         fecha_creacion, fecha_ultimo_cruce,
          tipo_inmueble:tipos_inmueble(nombre),
          tipo_transaccion:tipos_transaccion(nombre),
          asesor:usuarios(nombre)`
@@ -36,8 +47,72 @@ export default function Requerimientos() {
     }
 
     const { data, error } = await query;
-    if (!error) setRequerimientos(data || []);
+    const lista = error ? [] : data || [];
+    setRequerimientos(lista);
     setCargando(false);
+    cargarTipoCambio().then(setTipoCambio);
+    await cargarConteos(lista);
+    actualizarViejos(lista);
+  }
+
+  // Cuántos inmuebles le aplican a cada requerimiento y cuántos son nuevos
+  // (todavía no marcados como ofrecidos/descartados).
+  async function cargarConteos(lista) {
+    const ids = lista.filter((r) => r.estado === 'activo').map((r) => r.id);
+    if (ids.length === 0) {
+      setConteos({});
+      return;
+    }
+    const { data } = await supabase
+      .from('coincidencias')
+      .select('requerimiento_id, estado')
+      .eq('vigente', true)
+      .in('requerimiento_id', ids);
+    const nuevos = {};
+    (data || []).forEach((c) => {
+      if (!nuevos[c.requerimiento_id]) nuevos[c.requerimiento_id] = { total: 0, nuevos: 0 };
+      nuevos[c.requerimiento_id].total += 1;
+      if (c.estado === 'nueva') nuevos[c.requerimiento_id].nuevos += 1;
+    });
+    setConteos(nuevos);
+  }
+
+  async function actualizarViejos(lista) {
+    const limite = Date.now() - HORAS_PARA_RECALCULAR * 60 * 60 * 1000;
+    const viejos = lista
+      .filter((r) => r.estado === 'activo')
+      .filter((r) => !r.fecha_ultimo_cruce || new Date(r.fecha_ultimo_cruce).getTime() < limite)
+      .slice(0, MAXIMO_RECALCULOS_POR_VISITA);
+    if (viejos.length === 0) return;
+    setActualizando(true);
+    // De a dos por vez para no saturar el servidor.
+    for (let i = 0; i < viejos.length; i += 2) {
+      await Promise.all(viejos.slice(i, i + 2).map((r) => recalcularCoincidencias(sesion, { requerimientoId: r.id })));
+      await cargarConteos(lista);
+    }
+    setActualizando(false);
+  }
+
+  async function handleCambiarTipoCambio() {
+    const texto = window.prompt('¿Cuántos bolivianos vale un dólar?', Number(tipoCambio || 11.9).toFixed(2).replace('.', ','));
+    if (texto == null) return;
+    const valor = Number(texto.replace(',', '.'));
+    if (!(valor > 0)) {
+      window.alert('Ingresá un número válido, por ejemplo 11,90.');
+      return;
+    }
+    const { data, error } = await supabase
+      .from('configuracion_sistema')
+      .update({ valor: String(valor), fecha_actualizacion: new Date().toISOString() })
+      .eq('clave', 'tipo_cambio_bob_usd')
+      .select('valor');
+    if (error || !data || data.length === 0) {
+      window.alert('No se pudo guardar el tipo de cambio.');
+      return;
+    }
+    setTipoCambio(valor);
+    // Los cruces se recalculan con el valor nuevo la próxima vez que se abran.
+    await supabase.from('requerimientos').update({ fecha_ultimo_cruce: null }).eq('estado', 'activo');
   }
 
   async function handleCerrar(id) {
@@ -93,6 +168,33 @@ export default function Requerimientos() {
             </button>
           ))}
         </div>
+
+        <p style={{ margin: '0 0 12px', color: '#666', fontSize: 13 }}>
+          Tipo de cambio para comparar precios:{' '}
+          {tipoCambio ? `${Number(tipoCambio).toFixed(2).replace('.', ',')} Bs por dólar` : '…'}
+          {rolNombre === 'gerente_operaciones' && tipoCambio && (
+            <>
+              {' · '}
+              <button
+                type="button"
+                onClick={handleCambiarTipoCambio}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  width: 'auto',
+                  color: '#06416A',
+                  textDecoration: 'underline',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                }}
+              >
+                Cambiar
+              </button>
+            </>
+          )}
+          {actualizando && ' · Actualizando coincidencias…'}
+        </p>
 
         {cargando && <p>Cargando...</p>}
         {!cargando && requerimientos.length === 0 && <p>No hay requerimientos en este estado.</p>}
@@ -162,13 +264,36 @@ export default function Requerimientos() {
             <p style={{ margin: '0 0 2px', fontWeight: 700, fontSize: 16, color: '#06416A', paddingRight: 72 }}>
               {r.nombre_requerimiento}
             </p>
+            {r.estado === 'activo' && (
+              <a
+                href={`/requerimientos/${r.id}`}
+                style={{
+                  display: 'inline-block',
+                  margin: '2px 0 6px',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  padding: '3px 9px',
+                  borderRadius: 10,
+                  textDecoration: 'none',
+                  ...(conteos[r.id]?.nuevos
+                    ? { color: '#1c6434', background: '#e1f1e6' }
+                    : { color: '#666', background: '#eee' }),
+                }}
+              >
+                {conteos[r.id]?.nuevos
+                  ? `${conteos[r.id].nuevos} ${conteos[r.id].nuevos === 1 ? 'nuevo' : 'nuevos'} para ofrecer`
+                  : conteos[r.id]?.total
+                  ? `${conteos[r.id].total} para ofrecer (ya vistos)`
+                  : '0 para ofrecer'}
+              </a>
+            )}
             <p style={{ margin: '0 0 4px', fontWeight: 500 }}>
               {r.tipo_inmueble?.nombre || 'Cualquier tipo'} en {r.tipo_transaccion?.nombre || 'cualquier transacción'}
               {r.dormitorios_min ? ` · ${r.dormitorios_min}+ dormitorios` : ''}
             </p>
             <p style={{ margin: 0, color: '#555', fontSize: 13 }}>
-              Presupuesto: {r.presupuesto_min ? `$us ${r.presupuesto_min}` : 'sin mínimo'} —{' '}
-              {r.presupuesto_max ? `$us ${r.presupuesto_max}` : 'sin máximo'}
+              Presupuesto: {formatearMonto(r.presupuesto_min, r.moneda) || 'sin mínimo'} —{' '}
+              {formatearMonto(r.presupuesto_max, r.moneda) || 'sin máximo'}
             </p>
             {r.ubicacion_referencia && (
               <p style={{ margin: '2px 0 0', color: '#555', fontSize: 13 }}>

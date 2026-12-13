@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
+import { InmueblesParaOfrecer } from '../../components/Coincidencias';
 
 export default function EditarRequerimiento() {
   const router = useRouter();
   const { id } = router.query;
-  const { cargando: cargandoUsuario, sesion } = useUsuarioActual();
+  const { cargando: cargandoUsuario, sesion, usuario } = useUsuarioActual();
 
   const [tiposInmueble, setTiposInmueble] = useState([]);
   const [tiposTransaccion, setTiposTransaccion] = useState([]);
@@ -20,6 +21,7 @@ export default function EditarRequerimiento() {
   const [ubicacionReferencia, setUbicacionReferencia] = useState('');
   const [presupuestoMin, setPresupuestoMin] = useState('');
   const [presupuestoMax, setPresupuestoMax] = useState('');
+  const [moneda, setMoneda] = useState('usd');
   const [dormitoriosMin, setDormitoriosMin] = useState('');
   const [descripcion, setDescripcion] = useState('');
 
@@ -28,6 +30,7 @@ export default function EditarRequerimiento() {
   const [error, setError] = useState('');
   const [exito, setExito] = useState(false);
   const [resultado, setResultado] = useState(null);
+  const [fechaUltimoCruce, setFechaUltimoCruce] = useState(null);
 
   useEffect(() => {
     if (!id || cargandoUsuario) return;
@@ -62,6 +65,8 @@ export default function EditarRequerimiento() {
       setUbicacionReferencia(req.ubicacion_referencia || '');
       setPresupuestoMin(req.presupuesto_min || '');
       setPresupuestoMax(req.presupuesto_max || '');
+      setMoneda(req.moneda || 'usd');
+      setFechaUltimoCruce(req.fecha_ultimo_cruce || null);
       setDormitoriosMin(req.dormitorios_min || '');
       setDescripcion(req.descripcion || '');
     }
@@ -96,6 +101,7 @@ export default function EditarRequerimiento() {
           ubicacion_referencia: ubicacionReferencia || null,
           presupuesto_min: presupuestoMin || null,
           presupuesto_max: presupuestoMax || null,
+          moneda,
           dormitorios_min: dormitoriosMin || null,
           descripcion: descripcion || null,
         })
@@ -123,6 +129,7 @@ export default function EditarRequerimiento() {
       });
       const datos = await respuesta.json();
       setResultado(datos);
+      setFechaUltimoCruce(new Date().toISOString());
       setExito(true);
     } catch (err) {
       setError(err.message || 'Ocurrió un error al guardar los cambios.');
@@ -157,43 +164,14 @@ export default function EditarRequerimiento() {
             </p>
           </div>
 
-          {totalCoincidencias > 0 && (
-            <div className="card" style={{ marginTop: 16 }}>
-              {resultado.inmuebles.map((i) => (
-                <p key={`i-${i.id}`} style={{ margin: '8px 0' }}>
-                  🏠 <b>Propio:</b> {i.nombre || i.ubicacion || `Inmueble #${i.id}`} — $us {i.precio_venta ?? '—'}
-                  <br />
-                  <span style={{ fontSize: 13, color: '#555' }}>
-                    {i.tipo_inmueble_nombre || 'Tipo sin identificar'} ·{' '}
-                    {i.tipo_transaccion_nombre || 'transacción sin identificar'} · Zona:{' '}
-                    {i.zona_nombre || 'sin identificar'}
-                  </span>
-                  <br />
-                  <span style={{ fontSize: 13, color: '#555' }}>
-                    Asesor: {i.captador?.nombre || '—'}
-                    {i.captador?.telefono ? ` · ${i.captador.telefono}` : ''}
-                  </span>
-                </p>
-              ))}
-              {resultado.referencias.map((r) => (
-                <p key={`r-${r.id}`} style={{ margin: '8px 0' }}>
-                  📲 <b>Referencia:</b> {r.ubicacion || r.descripcion?.slice(0, 60) || 'Sin ubicación'} —{' '}
-                  {r.precio ? `${r.moneda === 'bob' ? 'Bs.' : '$us'} ${r.precio}` : 'precio no informado'}
-                  <br />
-                  <span style={{ fontSize: 13, color: '#555' }}>
-                    {r.tipo_inmueble_nombre || 'Tipo sin identificar'} ·{' '}
-                    {r.tipo_transaccion_nombre || 'transacción sin identificar'} · Zona:{' '}
-                    {r.zona_nombre || 'sin identificar'}
-                  </span>
-                  <br />
-                  <span style={{ fontSize: 13, color: '#555' }}>
-                    Captador: {r.contacto_nombre || '—'}
-                    {r.contacto_telefono ? ` · ${r.contacto_telefono}` : ''}
-                  </span>
-                </p>
-              ))}
-            </div>
-          )}
+          <div style={{ marginTop: 16 }}>
+            <InmueblesParaOfrecer
+              requerimientoId={id}
+              sesion={sesion}
+              usuarioId={usuario?.id}
+              recalcularAlAbrir={false}
+            />
+          </div>
 
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 16 }}>
             <button onClick={() => setExito(false)} style={{ width: 'auto' }}>
@@ -218,6 +196,17 @@ export default function EditarRequerimiento() {
       </div>
 
       <div className="container">
+        {estado === 'activo' && (
+          <InmueblesParaOfrecer
+            key={`ofrecer-${id}`}
+            requerimientoId={id}
+            sesion={sesion}
+            usuarioId={usuario?.id}
+            // Se recalcula si pasó más de media hora desde el último cruce.
+            recalcularAlAbrir={!fechaUltimoCruce || Date.now() - new Date(fechaUltimoCruce).getTime() > 30 * 60 * 1000}
+          />
+        )}
+
         <h2>Editar requerimiento</h2>
 
         {error && <p className="error-text">{error}</p>}
@@ -302,13 +291,19 @@ export default function EditarRequerimiento() {
                 texto (además de las zonas y el presupuesto).
               </p>
 
+              <label>Moneda del presupuesto</label>
+              <select value={moneda} onChange={(e) => setMoneda(e.target.value)}>
+                <option value="usd">Dólares ($us)</option>
+                <option value="bob">Bolivianos (Bs)</option>
+              </select>
+
               <div className="form-row">
                 <div>
-                  <label>Presupuesto mínimo ($us)</label>
+                  <label>Presupuesto mínimo ({moneda === 'bob' ? 'Bs' : '$us'})</label>
                   <input type="number" value={presupuestoMin} onChange={(e) => setPresupuestoMin(e.target.value)} />
                 </div>
                 <div>
-                  <label>Presupuesto máximo ($us)</label>
+                  <label>Presupuesto máximo ({moneda === 'bob' ? 'Bs' : '$us'})</label>
                   <input type="number" value={presupuestoMax} onChange={(e) => setPresupuestoMax(e.target.value)} />
                 </div>
               </div>

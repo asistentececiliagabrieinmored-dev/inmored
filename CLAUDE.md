@@ -69,6 +69,12 @@ Cada captación tiene su carpeta en el Drive de la cuenta de Google de InmoRed, 
 - Usado en `inmuebles/[id].js` (fotos y artes), `carga-historica.js` (artes), `nueva-solicitud.js` (documentos fotografiados) y `FormularioMaterialRedes.js`.
 - Política acordada con Romano: los originales en alta calidad van a la carpeta de Drive de la captación (se suben a mano, la app no sube archivos a Drive); la app guarda solo las versiones livianas. Videos en YouTube no listado.
 
+## Cruce requerimientos ↔ inmuebles (2026-12-13)
+
+- Tabla `coincidencias` (`supabase/cruce_coincidencias.sql`): una fila por par requerimiento–inmueble propio o requerimiento–referencia externa, con `estado` (nueva / ofrecido / le_interesa / no_le_sirve), `precio_arriba` y `vigente`. Al recalcular se conserva el estado marcado por el asesor. Columnas `fecha_ultimo_envio`/`canal_ultimo_envio` reservadas para re-ofertas por WhatsApp (Chatwoot).
+- Precios en dólares para comparar: `requerimientos.moneda` (usd/bob) y `referencias_externas.moneda`; inmuebles propios se asumen en dólares. Tipo de cambio en `configuracion_sistema.tipo_cambio_bob_usd` (11,90; el gerente lo cambia desde el listado de requerimientos). Margen: hasta 10 % sobre el presupuesto máximo se muestra como "10 % arriba".
+- Cálculo en el servidor: `/api/coincidencias/calcular` (requerimientoId o inmuebleId, con sesión), `notificar.js` y el bot guardan sus resultados. Pantallas en `components/Coincidencias.js`: ficha del inmueble ("Clientes que buscan algo así", etiqueta "Aplica"), requerimiento ("Inmuebles para ofrecer"), contador en el listado (recalcula solo los de más de 12 h, hasta 10 por visita).
+
 ## Roles
 
 - **asesor**: capta inmuebles, sube documentación, gestiona sus propias solicitudes

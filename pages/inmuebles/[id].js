@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
 import { sincronizarCarpetaDrive } from '../../lib/driveCliente';
 import { comprimirImagen } from '../../lib/comprimirImagen';
+import { ClientesQueBuscan } from '../../components/Coincidencias';
 
 const ESTADOS_INMUEBLE = [
   { valor: 'disponible', label: 'Disponible' },
@@ -369,6 +370,9 @@ export default function DetalleInmueble() {
             </p>
           </div>
         </div>
+
+        {/* CRUCE: requerimientos activos a los que les aplica este inmueble */}
+        <ClientesQueBuscan key={id} inmuebleId={id} sesion={sesion} usuarioId={usuario?.id} />
 
         {/* ESTADO DE LA CAPTACIÓN (solo gerente) */}
         {rolNombre === 'gerente_operaciones' && (
