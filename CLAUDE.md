@@ -75,6 +75,13 @@ Cada captación tiene su carpeta en el Drive de la cuenta de Google de InmoRed, 
 - Precios en dólares para comparar: `requerimientos.moneda` (usd/bob) y `referencias_externas.moneda`; inmuebles propios se asumen en dólares. Tipo de cambio en `configuracion_sistema.tipo_cambio_bob_usd` (11,90; el gerente lo cambia desde el listado de requerimientos). Margen: hasta 10 % sobre el presupuesto máximo se muestra como "10 % arriba".
 - Cálculo en el servidor: `/api/coincidencias/calcular` (requerimientoId o inmuebleId, con sesión), `notificar.js` y el bot guardan sus resultados. Pantallas en `components/Coincidencias.js`: ficha del inmueble ("Clientes que buscan algo así", etiqueta "Aplica"), requerimiento ("Inmuebles para ofrecer"), contador en el listado (recalcula solo los de más de 12 h, hasta 10 por visita).
 
+## Inicio, Coincidencias y navegación (2026-12-13)
+
+- `pages/inicio.js`: resumen del día (coincidencias nuevas, aprobaciones pendientes solo gerente, requerimientos activos, inmuebles disponibles), atajos y últimas coincidencias. El gerente ve todo el equipo; cada asesor lo suyo. `/` y el login redirigen acá; tocar el logo InmoRed también.
+- `pages/coincidencias.js`: todas las coincidencias vigentes agrupadas por requerimiento, filtros Nuevas / Le interesa / Ofrecidas / Todas y Mis clientes / Todos los asesores (gerente arranca en Todos).
+- Celular (`NavegacionMovil.js`): Inicio · Inmuebles · Coincid. (contador) · Requerim. · Más (Aprobaciones con contador, Redes, Referencias, Cargar, Cerrar sesión).
+- Computadora (`NavegacionEscritorio.js`, montado en `_app.js`): barra azul común con Inicio, Inmuebles, Coincidencias, Requerimientos, Redes, Aprobaciones; a partir de 761 px oculta la `.top-bar` de cada página y el encabezado de Redes (`.encabezado-pagina`). Datos compartidos en `lib/useResumenNavegacion.js`.
+
 ## Roles
 
 - **asesor**: capta inmuebles, sube documentación, gestiona sus propias solicitudes

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
+import { useResumenNavegacion } from '../lib/useResumenNavegacion';
 import estilos from '../styles/NavegacionMovil.module.css';
 
-// Navegación para el celular: barra fija abajo (Inmuebles, Requerimientos,
-// Redes, Aprobar, Más) y botón "Cargar" en los listados. En computadora no se
+// Navegación para el celular: barra fija abajo (Inicio, Inmuebles,
+// Coincidencias, Requerimientos, Más; Redes y Aprobaciones van en "Más") y
+// botón "Cargar" en los listados. En computadora no se
 // ve (lo oculta el CSS a partir de 761 px de ancho).
 
 // Páginas sin sesión o sin navegación (login, páginas legales, redirección).
@@ -14,7 +16,9 @@ const RUTAS_SIN_NAVEGACION = ['/', '/login', '/privacidad', '/terminos'];
 const RUTAS_CON_CARGAR = ['/inmuebles', '/requerimientos', '/referencias', '/redes-sociales'];
 
 const ICONOS = {
-  inmuebles: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  inicio: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  inmuebles: 'M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M3 21h18M8 8h3M8 12h3M8 16h3',
+  coincidencias: 'M9 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM15 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
   requerimientos: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.5-4.5',
   redes: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15.5 9.5h.01',
   aprobar: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6',
@@ -48,43 +52,18 @@ export default function NavegacionMovil() {
   const ruta = router.pathname;
   const oculta = RUTAS_SIN_NAVEGACION.includes(ruta) || ruta.startsWith('/api');
 
-  const [email, setEmail] = useState('');
-  const [esGerente, setEsGerente] = useState(false);
-  const [pendientes, setPendientes] = useState(0);
+  const { email, esGerente, pendientes, nuevas } = useResumenNavegacion(!oculta, ruta);
   const [hoja, setHoja] = useState(null); // 'cargar' | 'mas' | null
 
+  // Tocar el logo "InmoRed" de la barra de arriba lleva al Inicio.
   useEffect(() => {
     if (oculta) return;
-    let activo = true;
-
-    async function cargar() {
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData.session || !activo) return;
-      setEmail(sessionData.session.user.email);
-
-      const { data: usuarioFila } = await supabase
-        .from('usuarios')
-        .select('rol:roles(nombre)')
-        .eq('email', sessionData.session.user.email)
-        .maybeSingle();
-      const gerente = usuarioFila?.rol?.nombre === 'gerente_operaciones';
-      if (!activo) return;
-      setEsGerente(gerente);
-
-      if (gerente) {
-        const { count } = await supabase
-          .from('solicitudes_captacion')
-          .select('id', { count: 'exact', head: true })
-          .eq('estado', 'pendiente');
-        if (activo) setPendientes(count || 0);
-      }
+    function alTocar(e) {
+      if (e.target.closest && e.target.closest('.top-bar h1, [data-marca]')) router.push('/inicio');
     }
-
-    cargar();
-    return () => {
-      activo = false;
-    };
-  }, [oculta, ruta]);
+    document.addEventListener('click', alTocar);
+    return () => document.removeEventListener('click', alTocar);
+  }, [oculta]);
 
   // Cierra la hoja al cambiar de página.
   useEffect(() => {
@@ -103,13 +82,12 @@ export default function NavegacionMovil() {
   }
 
   const pestanas = [
+    { nombre: 'Inicio', href: '/inicio', icono: 'inicio', activa: activa('/inicio') },
     { nombre: 'Inmuebles', href: '/inmuebles', icono: 'inmuebles', activa: activa('/inmuebles') },
+    { nombre: 'Coincid.', href: '/coincidencias', icono: 'coincidencias', activa: activa('/coincidencias'), contador: nuevas },
     { nombre: 'Requerim.', href: '/requerimientos', icono: 'requerimientos', activa: activa('/requerimientos') },
-    { nombre: 'Redes', href: '/redes-sociales', icono: 'redes', activa: activa('/redes-sociales') },
   ];
-  if (esGerente) {
-    pestanas.push({ nombre: 'Aprobar', href: '/aprobaciones', icono: 'aprobar', activa: activa('/aprobaciones'), contador: pendientes });
-  }
+  const masActiva = activa('/referencias') || activa('/redes-sociales') || activa('/aprobaciones');
 
   const conCargar = RUTAS_CON_CARGAR.includes(ruta);
 
@@ -132,9 +110,10 @@ export default function NavegacionMovil() {
             {p.nombre}
           </a>
         ))}
-        <button type="button" className={`${estilos.pestana} ${activa('/referencias') ? estilos.pestanaActiva : ''}`} onClick={() => setHoja('mas')}>
+        <button type="button" className={`${estilos.pestana} ${masActiva ? estilos.pestanaActiva : ''}`} onClick={() => setHoja('mas')}>
           <span className={estilos.iconoPestana}>
             <Icono nombre="mas" />
+            {esGerente && pendientes > 0 && <span className={estilos.contador}>{pendientes}</span>}
           </span>
           Más
         </button>
@@ -164,6 +143,23 @@ export default function NavegacionMovil() {
 
             {hoja === 'mas' && (
               <>
+                {esGerente && (
+                  <a href="/aprobaciones" className={estilos.opcion}>
+                    <Icono nombre="aprobar" />
+                    <span>
+                      <span className={estilos.opcionTitulo}>Aprobaciones</span>
+                      {pendientes > 0 && (
+                        <span className={estilos.opcionDetalle}>
+                          {pendientes} {pendientes === 1 ? 'pendiente' : 'pendientes'}
+                        </span>
+                      )}
+                    </span>
+                  </a>
+                )}
+                <a href="/redes-sociales" className={estilos.opcion}>
+                  <Icono nombre="redes" />
+                  <span className={estilos.opcionTitulo}>Redes Sociales</span>
+                </a>
                 <a href="/referencias" className={estilos.opcion}>
                   <Icono nombre="referencias" />
                   <span className={estilos.opcionTitulo}>Referencias externas</span>

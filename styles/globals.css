@@ -399,3 +399,88 @@ label {
     box-shadow: 0 4px 12px rgba(6, 65, 106, 0.3);
   }
 }
+
+/* Barra de navegación de computadora (components/NavegacionEscritorio.js).
+   Reemplaza la barra azul propia de cada página a partir de 761 px. */
+.nav-escritorio {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .nav-escritorio {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    background: #06416a;
+    color: #ffffff;
+    padding: 0 20px;
+    min-height: 60px;
+  }
+
+  .nav-escritorio ~ .top-bar,
+  .nav-escritorio ~ .encabezado-pagina,
+  .nav-escritorio ~ * .top-bar,
+  .nav-escritorio ~ * .encabezado-pagina {
+    display: none;
+  }
+
+  .nav-escritorio-marca,
+  .nav-escritorio-marca:hover {
+    color: #ffffff;
+    font-size: 19px;
+    font-weight: 800;
+    text-decoration: none;
+    letter-spacing: -0.2px;
+  }
+
+  .nav-escritorio-enlaces {
+    display: flex;
+    gap: 4px;
+    flex: 1;
+    flex-wrap: wrap;
+  }
+
+  .nav-escritorio-enlace,
+  .nav-escritorio-enlace:hover {
+    color: rgba(255, 255, 255, 0.82);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .nav-escritorio-enlace:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .nav-escritorio-enlace.activo {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .nav-escritorio-usuario {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+  }
+
+  .nav-escritorio-usuario button {
+    width: auto;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: #ffffff;
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: 13px;
+  }
+}
+
+/* El logo de la barra de arriba lleva al Inicio. */
+.top-bar h1 {
+  cursor: pointer;
+}

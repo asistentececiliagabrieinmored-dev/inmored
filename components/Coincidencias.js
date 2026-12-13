@@ -49,7 +49,7 @@ function fechaCorta(fecha) {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function Etiqueta({ c, etiquetaNueva }) {
+export function Etiqueta({ c, etiquetaNueva }) {
   let texto;
   let colores;
   if (c.estado === 'ofrecido') {
@@ -122,7 +122,7 @@ function BotonesEstado({ c, textos, onCambiar, guardando }) {
   );
 }
 
-function ordenar(lista) {
+export function ordenar(lista) {
   return [...lista].sort((a, b) => {
     const porEstado = ORDEN_ESTADO[a.estado] - ORDEN_ESTADO[b.estado];
     if (porEstado !== 0) return porEstado;
@@ -130,7 +130,7 @@ function ordenar(lista) {
   });
 }
 
-async function marcarEstado(c, estado, usuarioId) {
+export async function marcarEstado(c, estado, usuarioId) {
   const { error } = await supabase
     .from('coincidencias')
     .update({
@@ -321,7 +321,22 @@ export function InmueblesParaOfrecer({ requerimientoId, sesion, usuarioId, recal
       {!cargando && lista.length === 0 && !actualizando && (
         <p style={estiloDetalle}>Todavía no hay inmuebles que coincidan. Te avisamos apenas aparezca algo.</p>
       )}
-      {lista.map((c) => {
+      {lista.map((c) => (
+        <TarjetaInmuebleOfrecer
+          key={c.id}
+          c={c}
+          tipoCambio={tipoCambio}
+          onCambiar={cambiarEstado}
+          guardando={guardandoId === c.id}
+        />
+      ))}
+    </div>
+  );
+}
+
+// Tarjeta de un inmueble (propio o referencia) para ofrecer a un cliente.
+// La usan el requerimiento y la página Coincidencias.
+export function TarjetaInmuebleOfrecer({ c, tipoCambio, onCambiar, guardando, etiquetaNueva = 'Nuevo' }) {
         const i = c.inmueble;
         const r = c.referencia;
         const titulo = i
@@ -338,7 +353,7 @@ export function InmueblesParaOfrecer({ requerimientoId, sesion, usuarioId, recal
           ? `Asesor: ${i.captador?.nombre || '—'}${i.captador?.telefono ? ` · ${i.captador.telefono}` : ''}`
           : `Contacto: ${r.contacto_nombre || '—'}${r.contacto_telefono ? ` · ${r.contacto_telefono}` : ''}`;
         return (
-          <div key={c.id} style={estiloTarjeta(c)}>
+          <div style={estiloTarjeta(c)}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               {i ? (
                 <a href={`/inmuebles/${i.id}`} style={{ ...estiloTitulo, textDecoration: 'none' }}>
@@ -349,7 +364,7 @@ export function InmueblesParaOfrecer({ requerimientoId, sesion, usuarioId, recal
                   {titulo}
                 </a>
               )}
-              <Etiqueta c={c} etiquetaNueva="Nuevo" />
+              <Etiqueta c={c} etiquetaNueva={etiquetaNueva} />
             </div>
             <p style={estiloDetalle}>
               {[precio || 'Precio no informado', ...ambientes].filter(Boolean).join(' · ')}
@@ -358,12 +373,9 @@ export function InmueblesParaOfrecer({ requerimientoId, sesion, usuarioId, recal
             <BotonesEstado
               c={c}
               textos={{ ofrecido: 'Ofrecido', descartar: 'No le sirve' }}
-              onCambiar={cambiarEstado}
-              guardando={guardandoId === c.id}
+              onCambiar={onCambiar}
+              guardando={guardando}
             />
           </div>
         );
-      })}
-    </div>
-  );
 }

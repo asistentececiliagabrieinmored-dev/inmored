@@ -1,0 +1,184 @@
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/router';
+import { supabase } from '../lib/supabaseClient';
+import { useUsuarioActual } from '../lib/useUsuarioActual';
+import { Etiqueta } from '../components/Coincidencias';
+
+// Página de Inicio: resumen del día (coincidencias nuevas, aprobaciones
+// pendientes, requerimientos activos, inmuebles disponibles), atajos para
+// cargar y lo último que apareció en el cruce.
+// El gerente ve los números de todo el equipo; cada asesor, los suyos.
+
+const ATAJOS = [
+  { texto: '+ Captación', href: '/inmuebles/nueva-solicitud' },
+  { texto: '+ Requerimiento', href: '/requerimientos/nueva' },
+  { texto: '+ Referencia', href: '/referencias/nueva' },
+];
+
+function Tarjeta({ numero, texto, href, color }) {
+  return (
+    <a
+      href={href}
+      className="card"
+      style={{ display: 'block', margin: 0, textDecoration: 'none', padding: 14 }}
+    >
+      <div style={{ fontSize: 28, fontWeight: 800, color: color || '#06416A', lineHeight: 1.1 }}>
+        {numero == null ? '…' : numero}
+      </div>
+      <div style={{ fontSize: 13, color: '#555', marginTop: 4 }}>{texto}</div>
+    </a>
+  );
+}
+
+export default function Inicio() {
+  const router = useRouter();
+  const { cargando: cargandoUsuario, sesion, usuario, rolNombre } = useUsuarioActual();
+  const esGerente = rolNombre === 'gerente_operaciones';
+
+  const [numeros, setNumeros] = useState({});
+  const [ultimas, setUltimas] = useState([]);
+
+  useEffect(() => {
+    if (cargandoUsuario) return;
+    if (!sesion) {
+      router.replace('/login');
+      return;
+    }
+    cargar();
+  }, [cargandoUsuario, sesion]);
+
+  async function cargar() {
+    const mios = !esGerente && usuario?.id;
+
+    let consultaCoincidencias = supabase
+      .from('coincidencias')
+      .select(
+        `id, estado, precio_arriba, fecha_deteccion,
+         requerimiento:requerimientos!inner(id, nombre_requerimiento, asesor_id, estado, asesor:usuarios(nombre)),
+         inmueble:inmuebles(id, nombre, ubicacion),
+         referencia:referencias_externas(id, ubicacion, descripcion)`
+      )
+      .eq('vigente', true)
+      .eq('estado', 'nueva')
+      .eq('requerimiento.estado', 'activo')
+      .order('fecha_deteccion', { ascending: false });
+    if (mios) consultaCoincidencias = consultaCoincidencias.eq('requerimiento.asesor_id', usuario.id);
+
+    let consultaRequerimientos = supabase
+      .from('requerimientos')
+      .select('id', { count: 'exact', head: true })
+      .eq('estado', 'activo');
+    if (mios) consultaRequerimientos = consultaRequerimientos.eq('asesor_id', usuario.id);
+
+    const [{ data: nuevas }, { count: requerimientosActivos }, { count: disponibles }, pendientes] = await Promise.all([
+      consultaCoincidencias,
+      consultaRequerimientos,
+      supabase.from('inmuebles').select('id', { count: 'exact', head: true }).eq('estado', 'disponible'),
+      esGerente
+        ? supabase
+            .from('solicitudes_captacion')
+            .select('id', { count: 'exact', head: true })
+            .eq('estado', 'pendiente')
+        : Promise.resolve({ count: null }),
+    ]);
+
+    const nuevasValidas = (nuevas || []).filter((c) => c.inmueble || c.referencia);
+    setNumeros({
+      nuevas: nuevasValidas.length,
+      requerimientos: requerimientosActivos || 0,
+      disponibles: disponibles || 0,
+      pendientes: pendientes.count || 0,
+    });
+    setUltimas(nuevasValidas.slice(0, 5));
+  }
+
+  const nombre = (usuario?.nombre || '').split(' ')[0];
+
+  return (
+    <div>
+      <div className="top-bar">
+        <h1>InmoRed</h1>
+      </div>
+
+      <div className="container">
+        <h2 style={{ marginTop: 0, marginBottom: 2 }}>Hola{nombre ? `, ${nombre}` : ''}</h2>
+        <p style={{ marginTop: 0, color: '#666', fontSize: 14 }}>
+          Resumen del día{esGerente ? ' de todo el equipo' : ''}.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+          <Tarjeta
+            numero={numeros.nuevas}
+            texto="Coincidencias nuevas por ofrecer"
+            href="/coincidencias"
+            color="#1c6434"
+          />
+          {esGerente && (
+            <Tarjeta
+              numero={numeros.pendientes}
+              texto="Aprobaciones pendientes"
+              href="/aprobaciones"
+              color={numeros.pendientes ? '#8a5300' : undefined}
+            />
+          )}
+          <Tarjeta numero={numeros.requerimientos} texto="Requerimientos activos" href="/requerimientos" />
+          <Tarjeta numero={numeros.disponibles} texto="Inmuebles disponibles" href="/inmuebles" />
+        </div>
+
+        <h3 style={{ color: '#06416A', margin: '22px 0 8px', fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          Atajos
+        </h3>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {ATAJOS.map((a) => (
+            <a
+              key={a.href}
+              href={a.href}
+              className="btn-secondary"
+              style={{ flex: 1, textAlign: 'center', fontSize: 14, padding: '10px 4px', whiteSpace: 'nowrap' }}
+            >
+              {a.texto}
+            </a>
+          ))}
+        </div>
+
+        <h3 style={{ color: '#06416A', margin: '22px 0 8px', fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          Lo último que aplica
+        </h3>
+        {numeros.nuevas === 0 && (
+          <div className="card">
+            <p style={{ margin: 0, color: '#555' }}>No hay coincidencias nuevas por ofrecer.</p>
+          </div>
+        )}
+        {ultimas.map((c) => {
+          const titulo = c.inmueble
+            ? c.inmueble.nombre || c.inmueble.ubicacion || `Inmueble #${c.inmueble.id}`
+            : c.referencia.ubicacion || c.referencia.descripcion?.slice(0, 60) || 'Referencia';
+          return (
+            <a
+              key={c.id}
+              href={`/requerimientos/${c.requerimiento.id}`}
+              className="card"
+              style={{ display: 'block', textDecoration: 'none', padding: 12, marginBottom: 8 }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <b style={{ color: '#06416A', fontSize: 15 }}>
+                  {titulo}
+                  {c.referencia ? ' (ref.)' : ''}
+                </b>
+                <Etiqueta c={c} etiquetaNueva="Aplica" />
+              </div>
+              <div style={{ fontSize: 13, color: '#666', marginTop: 3 }}>
+                Para: {c.requerimiento.nombre_requerimiento} · {c.requerimiento.asesor?.nombre || '—'}
+              </div>
+            </a>
+          );
+        })}
+        {numeros.nuevas > ultimas.length && (
+          <a href="/coincidencias" className="btn-secondary" style={{ display: 'block', textAlign: 'center' }}>
+            Ver todas las coincidencias ({numeros.nuevas})
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -8,7 +8,7 @@ export default function Home() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) {
-        router.replace('/inmuebles');
+        router.replace('/inicio');
       } else {
         router.replace('/login');
       }

@@ -26,7 +26,7 @@ export default function Login() {
       return;
     }
 
-    router.push('/inmuebles');
+    router.push('/inicio');
   }
 
   return (
