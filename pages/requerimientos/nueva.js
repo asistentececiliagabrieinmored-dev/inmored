@@ -77,6 +77,12 @@ export default function NuevoRequerimiento() {
       return;
     }
 
+    if (zonasSeleccionadas.length === 0) {
+      setError('Marcá al menos una zona (podés marcar varias).');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     setEnviando(true);
     try {
       const { data: requerimiento, error: errorInsert } = await supabase
@@ -225,7 +231,7 @@ export default function NuevoRequerimiento() {
                 </div>
               </div>
 
-              <label>Zonas aceptadas (dejá todas sin marcar si acepta cualquier zona)</label>
+              <label>Zonas aceptadas * (obligatorio: marcá al menos una, podés marcar varias)</label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                 {zonas.map((z) => (
                   <label
