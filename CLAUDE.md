@@ -57,6 +57,12 @@ Cada captación tiene su carpeta en el Drive de la cuenta de Google de InmoRed, 
 - Variables en Vercel: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, opcional `GOOGLE_CUENTA_PERMITIDA` (email de la cuenta de InmoRed). Redirect URI: `https://inmored-dusky.vercel.app/api/google/callback`. La app de Google Cloud debe estar "En producción" (en "Prueba" el permiso vence a los 7 días).
 - SQL: `supabase/google_drive_carpetas.sql`.
 
+## Uso desde el celular (2026-12-13)
+
+- `components/NavegacionMovil.js` (montado en `_app.js`): en pantallas de hasta 760 px muestra una barra fija abajo (Inmuebles, Requerimientos, Redes, Aprobar con contador de pendientes solo para el gerente, Más) y un botón "Cargar" en los listados. En computadora no se ve. No aparece en `/`, `/login`, `/privacidad`, `/terminos`.
+- Clases utilitarias en `globals.css`: `solo-escritorio`, `solo-movil`, `chips-scroll` (pestañas deslizables), `acciones-fijas` + `acciones-botones` (Aprobar/Devolver/Rechazar fijos abajo), `boton-enviar-fijo` (botón de guardar de los formularios). Inputs a 16 px en el celular para que el iPhone no haga zoom.
+- App instalable (PWA): `public/manifest.webmanifest`, íconos en `public/iconos/` (fondo azul #06416A con el logo en blanco, generados desde `logo-inmored.svg`), etiquetas en `_document.js`. Sin service worker.
+
 ## Roles
 
 - **asesor**: capta inmuebles, sube documentación, gestiona sus propias solicitudes
