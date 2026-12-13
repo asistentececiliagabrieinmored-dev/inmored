@@ -158,7 +158,7 @@ export default function Aprobaciones() {
           </div>
         )}
 
-        <div style={{ marginBottom: 16 }}>
+        <div className="chips-scroll" style={{ marginBottom: 16 }}>
           {['pendiente', 'devuelto', 'rechazado', 'aprobado', 'todas'].map((f) => (
             <button
               key={f}

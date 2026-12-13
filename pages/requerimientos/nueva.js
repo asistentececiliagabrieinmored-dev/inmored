@@ -313,7 +313,7 @@ export default function NuevoRequerimiento() {
             </div>
           </div>
 
-          <button type="submit" disabled={enviando}>
+          <button type="submit" className="boton-enviar-fijo" disabled={enviando}>
             {enviando ? 'Guardando...' : 'Guardar requerimiento'}
           </button>
         </form>

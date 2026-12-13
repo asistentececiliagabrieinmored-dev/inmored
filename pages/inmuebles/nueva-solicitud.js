@@ -318,7 +318,7 @@ export default function NuevaSolicitud() {
                 <div>
                   <label>Teléfono</label>
                   <input
-                    type="text"
+                    type="tel"
                     value={propietarioTelefono}
                     onChange={(e) => setPropietarioTelefono(e.target.value)}
                   />
@@ -426,7 +426,7 @@ export default function NuevaSolicitud() {
             )}
           </div>
 
-          <button type="submit" disabled={enviando}>
+          <button type="submit" className="boton-enviar-fijo" disabled={enviando}>
             {enviando ? 'Enviando...' : 'Enviar solicitud de captación'}
           </button>
         </form>

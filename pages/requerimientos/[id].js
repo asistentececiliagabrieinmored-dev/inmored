@@ -325,7 +325,7 @@ export default function EditarRequerimiento() {
             </div>
           </div>
 
-          <button type="submit" disabled={guardando}>
+          <button type="submit" className="boton-enviar-fijo" disabled={guardando}>
             {guardando ? 'Guardando...' : 'Guardar cambios y revalidar coincidencias'}
           </button>
         </form>

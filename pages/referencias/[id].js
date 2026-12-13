@@ -279,7 +279,7 @@ export default function EditarReferencia() {
             </div>
           </div>
 
-          <button type="submit" disabled={guardando}>
+          <button type="submit" className="boton-enviar-fijo" disabled={guardando}>
             {guardando ? 'Guardando...' : 'Guardar cambios'}
           </button>
         </form>

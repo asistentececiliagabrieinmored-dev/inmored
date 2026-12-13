@@ -543,7 +543,7 @@ export default function CargaHistorica() {
             </div>
           </div>
 
-          <button type="submit" disabled={enviando}>
+          <button type="submit" className="boton-enviar-fijo" disabled={enviando}>
             {enviando ? 'Guardando...' : 'Guardar inmueble histórico'}
           </button>
         </form>

@@ -1,0 +1,17 @@
+{
+  "name": "InmoRed",
+  "short_name": "InmoRed",
+  "description": "Gestión de captaciones, inmuebles y requerimientos de InmoRed",
+  "lang": "es",
+  "start_url": "/inmuebles",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#06416A",
+  "theme_color": "#06416A",
+  "icons": [
+    { "src": "/iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

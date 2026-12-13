@@ -275,7 +275,7 @@ export default function NuevaReferencia() {
             </div>
           </div>
 
-          <button type="submit" disabled={enviando}>
+          <button type="submit" className="boton-enviar-fijo" disabled={enviando}>
             {enviando ? 'Guardando...' : 'Guardar referencia'}
           </button>
         </form>

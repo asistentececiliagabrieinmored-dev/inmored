@@ -1,0 +1,181 @@
+/* Navegación del celular (components/NavegacionMovil.js).
+   En computadora (más de 760 px de ancho) no se muestra nada de esto. */
+
+.barra,
+.botonCargar,
+.fondo {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .barra {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    height: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #ffffff;
+    border-top: 1px solid #dce3e9;
+  }
+
+  .pestana,
+  .pestana:hover {
+    width: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    text-decoration: none;
+    color: #4a5866;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .pestanaActiva,
+  .pestanaActiva:hover {
+    color: #06416a;
+    font-weight: 800;
+  }
+
+  .iconoPestana {
+    position: relative;
+    display: flex;
+  }
+
+  .contador {
+    position: absolute;
+    top: -6px;
+    left: 16px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #b3261e;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .botonCargar {
+    position: fixed;
+    right: 16px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    z-index: 41;
+    width: auto;
+    height: 52px;
+    padding: 0 20px 0 16px;
+    border-radius: 26px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 800;
+    box-shadow: 0 4px 12px rgba(6, 65, 106, 0.35);
+  }
+
+  .fondo {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(12, 28, 40, 0.55);
+  }
+
+  .hoja {
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+    background: #ffffff;
+    border-radius: 20px 20px 0 0;
+    padding: 10px 16px calc(24px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .agarradera {
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: #c5d0da;
+    align-self: center;
+    margin-bottom: 4px;
+  }
+
+  .hojaEncabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .hojaEncabezado h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .cerrar,
+  .cerrar:hover {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: transparent;
+    color: #4a5866;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .opcion,
+  .opcion:hover {
+    width: 100%;
+    min-height: 58px;
+    padding: 8px 14px;
+    border-radius: 14px;
+    border: 1px solid #dce3e9;
+    background: #ffffff;
+    color: #06416a;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    text-decoration: none;
+    font-family: inherit;
+  }
+
+  .opcionPrincipal,
+  .opcionPrincipal:hover {
+    background: #06416a;
+    border-color: #06416a;
+    color: #ffffff;
+  }
+
+  .opcion > span {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .opcionTitulo {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .opcionDetalle {
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.85;
+  }
+}

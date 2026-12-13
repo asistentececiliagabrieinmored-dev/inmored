@@ -273,7 +273,14 @@ export default function DetalleSolicitud() {
             <h3>Propietario</h3>
             <p><b>Nombre:</b> {solicitud.propietario?.nombre}</p>
             <p><b>CI:</b> {solicitud.propietario?.ci || '—'}</p>
-            <p><b>Teléfono:</b> {solicitud.propietario?.telefono || '—'}</p>
+            <p>
+              <b>Teléfono:</b>{' '}
+              {solicitud.propietario?.telefono ? (
+                <a href={`tel:${solicitud.propietario.telefono.replace(/[^\d+]/g, '')}`}>{solicitud.propietario.telefono}</a>
+              ) : (
+                '—'
+              )}
+            </p>
           </div>
 
           <div className="form-section">
@@ -352,11 +359,11 @@ export default function DetalleSolicitud() {
         </div>
 
         {puedeActuar && (
-          <div className="card">
+          <div className="card acciones-fijas">
             <h3 style={{ color: '#06416A', marginTop: 0 }}>Acciones</h3>
 
             {!mostrarDevolver && !mostrarRechazar && (
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="acciones-botones" style={{ display: 'flex', gap: 8 }}>
                 <button onClick={handleAprobar} disabled={procesando}>
                   {procesando ? 'Procesando...' : 'Aprobar'}
                 </button>

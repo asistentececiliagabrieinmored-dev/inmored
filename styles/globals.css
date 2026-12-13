@@ -291,3 +291,111 @@ label {
   color: #4a5866;
   font-style: italic;
 }
+
+/* ---------- Celular ----------
+   La barra de navegación inferior y el botón "Cargar" están en
+   components/NavegacionMovil.js. Acá se ajusta el resto de las pantallas. */
+
+.solo-movil {
+  display: none;
+}
+
+.chips-scroll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips-scroll > button {
+  width: auto;
+}
+
+@media (max-width: 760px) {
+  body {
+    /* Deja lugar para la barra de abajo y el botón "Cargar". */
+    padding-bottom: calc(140px + env(safe-area-inset-bottom));
+  }
+
+  .solo-escritorio {
+    display: none !important;
+  }
+
+  .solo-movil {
+    display: block;
+  }
+
+  .top-bar {
+    min-height: 56px;
+  }
+
+  .container {
+    padding: 14px 12px 24px;
+  }
+
+  h2 {
+    font-size: 22px;
+  }
+
+  /* 16 px evita que el iPhone haga zoom al tocar un campo. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 48px;
+  }
+
+  button {
+    min-height: 44px;
+  }
+
+  /* Pestañas de estado que se deslizan con el dedo. */
+  .chips-scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-right: -12px;
+    padding-right: 12px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chips-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chips-scroll > button {
+    flex: none;
+    margin-right: 0 !important;
+    border-radius: 18px;
+  }
+
+  /* Botones de acción fijos abajo, a mano del pulgar. */
+  .acciones-fijas {
+    position: sticky;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 30;
+    margin: 0 -12px;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -4px 12px rgba(6, 65, 106, 0.1);
+  }
+
+  .acciones-botones {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .acciones-botones > button:first-child {
+    grid-column: 1 / -1;
+    min-height: 50px;
+    font-size: 16px;
+  }
+
+  .boton-enviar-fijo {
+    position: sticky;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    z-index: 30;
+    min-height: 52px;
+    font-size: 16px;
+    box-shadow: 0 4px 12px rgba(6, 65, 106, 0.3);
+  }
+}

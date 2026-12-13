@@ -1,0 +1,189 @@
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/router';
+import { supabase } from '../lib/supabaseClient';
+import estilos from '../styles/NavegacionMovil.module.css';
+
+// Navegación para el celular: barra fija abajo (Inmuebles, Requerimientos,
+// Redes, Aprobar, Más) y botón "Cargar" en los listados. En computadora no se
+// ve (lo oculta el CSS a partir de 761 px de ancho).
+
+// Páginas sin sesión o sin navegación (login, páginas legales, redirección).
+const RUTAS_SIN_NAVEGACION = ['/', '/login', '/privacidad', '/terminos'];
+
+// Listados donde aparece el botón flotante "Cargar".
+const RUTAS_CON_CARGAR = ['/inmuebles', '/requerimientos', '/referencias', '/redes-sociales'];
+
+const ICONOS = {
+  inmuebles: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  requerimientos: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.5-4.5',
+  redes: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15.5 9.5h.01',
+  aprobar: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6',
+  mas: 'M4 7h16M4 12h16M4 17h16',
+  referencias: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  solicitud: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9 14h6',
+  historica: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
+  salir: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4',
+  mas_simbolo: 'M12 5v14M5 12h14',
+  cerrar: 'M6 6l12 12M18 6L6 18',
+};
+
+const CARGAS = [
+  { nombre: 'Nueva solicitud de captación', detalle: 'Pasa por aprobación del gerente', href: '/inmuebles/nueva-solicitud', icono: 'solicitud', principal: true },
+  { nombre: 'Carga histórica', href: '/inmuebles/carga-historica', icono: 'historica' },
+  { nombre: 'Nuevo requerimiento', href: '/requerimientos/nueva', icono: 'requerimientos' },
+  { nombre: 'Nueva referencia externa', href: '/referencias/nueva', icono: 'referencias' },
+  { nombre: 'Material para Redes Sociales', href: '/redes-sociales/nuevo', icono: 'redes' },
+];
+
+function Icono({ nombre, tamano = 24 }) {
+  return (
+    <svg aria-hidden="true" width={tamano} height={tamano} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d={ICONOS[nombre]} />
+    </svg>
+  );
+}
+
+export default function NavegacionMovil() {
+  const router = useRouter();
+  const ruta = router.pathname;
+  const oculta = RUTAS_SIN_NAVEGACION.includes(ruta) || ruta.startsWith('/api');
+
+  const [email, setEmail] = useState('');
+  const [esGerente, setEsGerente] = useState(false);
+  const [pendientes, setPendientes] = useState(0);
+  const [hoja, setHoja] = useState(null); // 'cargar' | 'mas' | null
+
+  useEffect(() => {
+    if (oculta) return;
+    let activo = true;
+
+    async function cargar() {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session || !activo) return;
+      setEmail(sessionData.session.user.email);
+
+      const { data: usuarioFila } = await supabase
+        .from('usuarios')
+        .select('rol:roles(nombre)')
+        .eq('email', sessionData.session.user.email)
+        .maybeSingle();
+      const gerente = usuarioFila?.rol?.nombre === 'gerente_operaciones';
+      if (!activo) return;
+      setEsGerente(gerente);
+
+      if (gerente) {
+        const { count } = await supabase
+          .from('solicitudes_captacion')
+          .select('id', { count: 'exact', head: true })
+          .eq('estado', 'pendiente');
+        if (activo) setPendientes(count || 0);
+      }
+    }
+
+    cargar();
+    return () => {
+      activo = false;
+    };
+  }, [oculta, ruta]);
+
+  // Cierra la hoja al cambiar de página.
+  useEffect(() => {
+    setHoja(null);
+  }, [ruta]);
+
+  if (oculta) return null;
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    router.replace('/login');
+  }
+
+  function activa(prefijo) {
+    return ruta === prefijo || ruta.startsWith(prefijo + '/');
+  }
+
+  const pestanas = [
+    { nombre: 'Inmuebles', href: '/inmuebles', icono: 'inmuebles', activa: activa('/inmuebles') },
+    { nombre: 'Requerim.', href: '/requerimientos', icono: 'requerimientos', activa: activa('/requerimientos') },
+    { nombre: 'Redes', href: '/redes-sociales', icono: 'redes', activa: activa('/redes-sociales') },
+  ];
+  if (esGerente) {
+    pestanas.push({ nombre: 'Aprobar', href: '/aprobaciones', icono: 'aprobar', activa: activa('/aprobaciones'), contador: pendientes });
+  }
+
+  const conCargar = RUTAS_CON_CARGAR.includes(ruta);
+
+  return (
+    <>
+      {conCargar && (
+        <button type="button" className={estilos.botonCargar} onClick={() => setHoja('cargar')}>
+          <Icono nombre="mas_simbolo" tamano={22} />
+          Cargar
+        </button>
+      )}
+
+      <nav className={estilos.barra} aria-label="Menú principal" style={{ gridTemplateColumns: `repeat(${pestanas.length + 1}, minmax(0, 1fr))` }}>
+        {pestanas.map((p) => (
+          <a key={p.href} href={p.href} className={`${estilos.pestana} ${p.activa ? estilos.pestanaActiva : ''}`} aria-current={p.activa ? 'page' : undefined}>
+            <span className={estilos.iconoPestana}>
+              <Icono nombre={p.icono} />
+              {p.contador > 0 && <span className={estilos.contador}>{p.contador}</span>}
+            </span>
+            {p.nombre}
+          </a>
+        ))}
+        <button type="button" className={`${estilos.pestana} ${activa('/referencias') ? estilos.pestanaActiva : ''}`} onClick={() => setHoja('mas')}>
+          <span className={estilos.iconoPestana}>
+            <Icono nombre="mas" />
+          </span>
+          Más
+        </button>
+      </nav>
+
+      {hoja && (
+        <div className={estilos.fondo} onClick={() => setHoja(null)}>
+          <div className={estilos.hoja} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className={estilos.agarradera} />
+            <div className={estilos.hojaEncabezado}>
+              <h2>{hoja === 'cargar' ? '¿Qué quieres cargar?' : 'Más opciones'}</h2>
+              <button type="button" className={estilos.cerrar} aria-label="Cerrar" onClick={() => setHoja(null)}>
+                <Icono nombre="cerrar" tamano={22} />
+              </button>
+            </div>
+
+            {hoja === 'cargar' &&
+              CARGAS.map((c) => (
+                <a key={c.href} href={c.href} className={`${estilos.opcion} ${c.principal ? estilos.opcionPrincipal : ''}`}>
+                  <Icono nombre={c.icono} />
+                  <span>
+                    <span className={estilos.opcionTitulo}>{c.nombre}</span>
+                    {c.detalle && <span className={estilos.opcionDetalle}>{c.detalle}</span>}
+                  </span>
+                </a>
+              ))}
+
+            {hoja === 'mas' && (
+              <>
+                <a href="/referencias" className={estilos.opcion}>
+                  <Icono nombre="referencias" />
+                  <span className={estilos.opcionTitulo}>Referencias externas</span>
+                </a>
+                <button type="button" className={estilos.opcion} onClick={() => setHoja('cargar')}>
+                  <Icono nombre="mas_simbolo" />
+                  <span className={estilos.opcionTitulo}>Cargar algo nuevo</span>
+                </button>
+                <button type="button" className={estilos.opcion} onClick={handleLogout}>
+                  <Icono nombre="salir" />
+                  <span>
+                    <span className={estilos.opcionTitulo}>Cerrar sesión</span>
+                    {email && <span className={estilos.opcionDetalle}>{email}</span>}
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

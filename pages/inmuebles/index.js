@@ -28,6 +28,10 @@ const CARGAS = [
   { nombre: 'Carga histórica', href: '/inmuebles/carga-historica', icono: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2' },
 ];
 
+function normalizar(texto) {
+  return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 function IconoMenu({ trazo }) {
   return (
     <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -53,9 +57,12 @@ export default function Inmuebles() {
   const [filtroCaptadorId, setFiltroCaptadorId] = useState('');
   const [filtroFechaDesde, setFiltroFechaDesde] = useState('');
   const [filtroFechaHasta, setFiltroFechaHasta] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
 
   const hayFiltrosActivos =
     filtroTipoInmuebleId || filtroTipoTransaccionId || filtroCaptadorId || filtroFechaDesde || filtroFechaHasta;
+  const cantidadFiltros = [filtroTipoInmuebleId, filtroTipoTransaccionId, filtroCaptadorId, filtroFechaDesde, filtroFechaHasta].filter(Boolean).length;
 
   useEffect(() => {
     async function iniciar() {
@@ -121,6 +128,12 @@ export default function Inmuebles() {
     cargarInmuebles();
   }, [sesionLista, filtroTipoInmuebleId, filtroTipoTransaccionId, filtroCaptadorId, filtroFechaDesde, filtroFechaHasta]);
 
+  // Búsqueda rápida por nombre o ubicación (sobre lo que ya está cargado).
+  const textoBusqueda = normalizar(busqueda.trim());
+  const inmueblesVisibles = textoBusqueda
+    ? inmuebles.filter((i) => normalizar(`${i.nombre || ''} ${i.ubicacion || ''}`).includes(textoBusqueda))
+    : inmuebles;
+
   function handleLimpiarFiltros() {
     setFiltroTipoInmuebleId('');
     setFiltroTipoTransaccionId('');
@@ -138,7 +151,7 @@ export default function Inmuebles() {
     <div>
       <div className="top-bar">
         <h1>InmoRed</h1>
-        <div>
+        <div className="solo-escritorio">
           <span style={{ marginRight: 16, fontSize: 13 }}>{usuarioEmail}</span>
           <span className="logout-link" onClick={handleLogout}>
             Cerrar sesión
@@ -149,7 +162,7 @@ export default function Inmuebles() {
       <div className="container">
         <h2 style={{ marginTop: 0 }}>Inmuebles</h2>
 
-        <nav className={menu.menu} aria-label="Menú principal">
+        <nav className={`${menu.menu} solo-escritorio`} aria-label="Menú principal">
           <div className={menu.grupo}>
             <div className={menu.grupoEtiqueta}>Secciones</div>
             <div className={menu.iconos}>
@@ -174,7 +187,27 @@ export default function Inmuebles() {
           </div>
         </nav>
 
-        <div className="card">
+        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+          <input
+            type="search"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre o ubicación"
+            aria-label="Buscar inmuebles"
+            style={{ marginBottom: 0, flex: 1 }}
+          />
+          <button
+            type="button"
+            className="btn-secondary solo-movil"
+            onClick={() => setFiltrosAbiertos(!filtrosAbiertos)}
+            aria-expanded={filtrosAbiertos}
+            style={{ flex: 'none', borderColor: '#06416A' }}
+          >
+            {cantidadFiltros ? `Filtros · ${cantidadFiltros}` : 'Filtros'}
+          </button>
+        </div>
+
+        <div className={`card ${filtrosAbiertos ? '' : 'solo-escritorio'}`}>
           <h3 style={{ color: '#06416A', marginTop: 0 }}>Filtros</h3>
           <div className="form-row">
             <div>
@@ -226,6 +259,10 @@ export default function Inmuebles() {
 
         {cargando && <p>Cargando...</p>}
 
+        {!cargando && inmuebles.length > 0 && inmueblesVisibles.length === 0 && (
+          <p>No hay inmuebles que coincidan con “{busqueda}”.</p>
+        )}
+
         {!cargando && inmuebles.length === 0 && (
           <p>
             {hayFiltrosActivos
@@ -234,7 +271,7 @@ export default function Inmuebles() {
           </p>
         )}
 
-        {inmuebles.map((inmueble) => (
+        {inmueblesVisibles.map((inmueble) => (
           <div key={inmueble.id} className="card" style={{ position: 'relative' }}>
             <a
               href={`/inmuebles/${inmueble.id}`}
