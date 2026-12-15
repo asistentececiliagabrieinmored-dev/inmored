@@ -21,6 +21,7 @@ const ICONOS = {
   coincidencias: 'M9 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM15 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
   requerimientos: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.5-4.5',
   redes: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15.5 9.5h.01',
+  tareas: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
   aprobar: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6',
   mas: 'M4 7h16M4 12h16M4 17h16',
   referencias: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
@@ -52,7 +53,7 @@ export default function NavegacionMovil() {
   const ruta = router.pathname;
   const oculta = RUTAS_SIN_NAVEGACION.includes(ruta) || ruta.startsWith('/api');
 
-  const { email, esGerente, pendientes, nuevas } = useResumenNavegacion(!oculta, ruta);
+  const { email, esGerente, pendientes, nuevas, devueltas } = useResumenNavegacion(!oculta, ruta);
   const [hoja, setHoja] = useState(null); // 'cargar' | 'mas' | null
 
   // Tocar el logo "InmoRed" de la barra de arriba lleva al Inicio.
@@ -82,12 +83,12 @@ export default function NavegacionMovil() {
   }
 
   const pestanas = [
-    { nombre: 'Inicio', href: '/inicio', icono: 'inicio', activa: activa('/inicio') },
+    { nombre: 'Inicio', href: '/inicio', icono: 'inicio', activa: activa('/inicio'), contador: devueltas },
     { nombre: 'Inmuebles', href: '/inmuebles', icono: 'inmuebles', activa: activa('/inmuebles') },
     { nombre: 'Coincid.', href: '/coincidencias', icono: 'coincidencias', activa: activa('/coincidencias'), contador: nuevas },
     { nombre: 'Requerim.', href: '/requerimientos', icono: 'requerimientos', activa: activa('/requerimientos') },
   ];
-  const masActiva = activa('/referencias') || activa('/redes-sociales') || activa('/aprobaciones');
+  const masActiva = activa('/mis-tareas') || activa('/referencias') || activa('/redes-sociales') || activa('/aprobaciones');
 
   const conCargar = RUTAS_CON_CARGAR.includes(ruta);
 
@@ -143,6 +144,17 @@ export default function NavegacionMovil() {
 
             {hoja === 'mas' && (
               <>
+                <a href="/mis-tareas" className={estilos.opcion}>
+                  <Icono nombre="tareas" />
+                  <span>
+                    <span className={estilos.opcionTitulo}>Mis tareas pendientes</span>
+                    {devueltas > 0 && (
+                      <span className={estilos.opcionDetalle}>
+                        {devueltas} {devueltas === 1 ? 'captación devuelta' : 'captaciones devueltas'} para corregir
+                      </span>
+                    )}
+                  </span>
+                </a>
                 {esGerente && (
                   <a href="/aprobaciones" className={estilos.opcion}>
                     <Icono nombre="aprobar" />

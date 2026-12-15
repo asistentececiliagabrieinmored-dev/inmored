@@ -38,13 +38,14 @@ export default function NavegacionEscritorio() {
   const router = useRouter();
   const ruta = router.pathname;
   const oculta = RUTAS_SIN_NAVEGACION.includes(ruta) || ruta.startsWith('/api');
-  const { email, esGerente, pendientes, nuevas } = useResumenNavegacion(!oculta, ruta);
+  const { email, esGerente, pendientes, nuevas, devueltas } = useResumenNavegacion(!oculta, ruta);
 
   if (oculta) return null;
 
   const activa = (prefijo) => ruta === prefijo || ruta.startsWith(prefijo + '/');
   const enlaces = [
     { nombre: 'Inicio', href: '/inicio' },
+    { nombre: 'Mis tareas', href: '/mis-tareas', contador: devueltas },
     { nombre: 'Inmuebles', href: '/inmuebles' },
     { nombre: 'Coincidencias', href: '/coincidencias', contador: nuevas },
     { nombre: 'Requerimientos', href: '/requerimientos' },

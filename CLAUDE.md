@@ -82,6 +82,13 @@ Cada captación tiene su carpeta en el Drive de la cuenta de Google de InmoRed, 
 - Celular (`NavegacionMovil.js`): Inicio · Inmuebles · Coincid. (contador) · Requerim. · Más (Aprobaciones con contador, Redes, Referencias, Cargar, Cerrar sesión).
 - Computadora (`NavegacionEscritorio.js`, montado en `_app.js`): barra azul común con Inicio, Inmuebles, Coincidencias, Requerimientos, Redes, Aprobaciones; a partir de 761 px oculta la `.top-bar` de cada página y el encabezado de Redes (`.encabezado-pagina`). Datos compartidos en `lib/useResumenNavegacion.js`.
 
+## Captaciones devueltas: Mis tareas y reenvío (2026-12-15)
+
+- `pages/mis-tareas.js`: para cada usuario, sus solicitudes **devueltas** (con la última observación de la aprobadora, quién y cuándo, y botón "Corregir y reenviar"), **en revisión** (solo lectura) y **rechazadas** (solo el motivo). Enlace "Mis tareas" con contador de devueltas en la barra de computadora; en el celular, contador en Inicio y opción en "Más". En Inicio, aviso amarillo y tarjeta "Mis tareas pendientes".
+- `pages/inmuebles/corregir/[id].js`: mismo formulario que la solicitud nueva (`components/FormularioSolicitudCaptacion.js`, compartido con `nueva-solicitud.js`) con la observación arriba. "Guardar cambios" deja la solicitud devuelta; "Guardar y reenviar a revisión" registra una ronda en `reenvios_captacion` (ronda = devoluciones + 1, comentario opcional) y la vuelve a `pendiente`. Reemplazar un documento cambia el enlace de la fila en `documentos_solicitud`; el archivo viejo queda en Storage. Solo corrige el asesor dueño y solo si está `devuelto`.
+- Historial de rondas (devoluciones + reenvíos) en `components/HistorialRevision.js` / `lib/historialCaptacion.js`, visible en `aprobaciones/[id]`; la bandeja marca "Corregida · ronda N".
+- SQL: `supabase/captaciones_devueltas_reenvio.sql` (tabla `reenvios_captacion`, permisos para que el asesor corrija su solicitud devuelta, y trigger `trg_proteger_solicitud_captacion`: fuera del gerente y del servidor, solo se modifica una solicitud devuelta).
+
 ## Roles
 
 - **asesor**: capta inmuebles, sube documentación, gestiona sus propias solicitudes

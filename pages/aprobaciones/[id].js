@@ -3,6 +3,8 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
 import { sincronizarCarpetaDrive } from '../../lib/driveCliente';
+import { cargarHistorial } from '../../lib/historialCaptacion';
+import HistorialRevision from '../../components/HistorialRevision';
 
 // Motivos cortos cuando la captación no se completa (la carpeta de Drive
 // pasa a Captaciones / Cerradas / Captación incompleta).
@@ -31,6 +33,7 @@ export default function DetalleSolicitud() {
   const [solicitud, setSolicitud] = useState(null);
   const [documentos, setDocumentos] = useState([]);
   const [observaciones, setObservaciones] = useState([]);
+  const [reenvios, setReenvios] = useState([]);
   const [cargando, setCargando] = useState(true);
 
   const [mostrarDevolver, setMostrarDevolver] = useState(false);
@@ -82,15 +85,13 @@ export default function DetalleSolicitud() {
         return { ...doc, url_temporal: firmada?.signedUrl || null };
       })
     );
-    const { data: obs } = await supabase
-      .from('observaciones_captacion')
-      .select('id, observacion, ronda, fecha, gerente:usuarios(nombre)')
-      .eq('solicitud_id', id)
-      .order('fecha', { ascending: true });
+    // Devoluciones de la aprobadora y reenvíos corregidos del asesor.
+    const historial = await cargarHistorial(Number(id));
 
     setSolicitud(sol);
     setDocumentos(documentosConUrl);
-    setObservaciones(obs || []);
+    setObservaciones(historial.observaciones);
+    setReenvios(historial.reenvios);
     setCargando(false);
   }
 
@@ -260,6 +261,16 @@ export default function DetalleSolicitud() {
       <div className="container">
         <h2>Solicitud de captación #{solicitud.id}</h2>
         <span className="badge">{solicitud.estado}</span>
+        {solicitud.estado === 'pendiente' && reenvios.length > 0 && (
+          <span className="badge" style={{ marginLeft: 6, background: '#e1f1e6', color: '#1c6434' }}>
+            Corregida por el asesor · ronda {reenvios[reenvios.length - 1].ronda}
+          </span>
+        )}
+        {solicitud.estado === 'devuelto' && (
+          <p style={{ fontSize: 13, color: '#6b5000', margin: '8px 0 0' }}>
+            Esperando que el asesor corrija y la reenvíe. Ya le aparece en sus tareas pendientes.
+          </p>
+        )}
 
         {mensajeExito && (
           <div className="success-box" style={{ margin: '16px 0' }}>
@@ -333,14 +344,8 @@ export default function DetalleSolicitud() {
 
           {observaciones.length > 0 && (
             <div className="form-section">
-              <h3>Historial de observaciones</h3>
-              {observaciones.map((o) => (
-                <p key={o.id} style={{ fontSize: 13, color: '#555' }}>
-                  <b>Ronda {o.ronda}</b> — {o.gerente?.nombre || 'Gerente'} (
-                  {new Date(o.fecha).toLocaleString('es-BO')}):<br />
-                  {o.observacion}
-                </p>
-              ))}
+              <h3>Historial de rondas</h3>
+              <HistorialRevision observaciones={observaciones} reenvios={reenvios} />
             </div>
           )}
 

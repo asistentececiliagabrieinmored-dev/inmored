@@ -70,7 +70,7 @@ export default function Inicio() {
       .eq('estado', 'activo');
     if (mios) consultaRequerimientos = consultaRequerimientos.eq('asesor_id', usuario.id);
 
-    const [{ data: nuevas }, { count: requerimientosActivos }, { count: disponibles }, pendientes] = await Promise.all([
+    const [{ data: nuevas }, { count: requerimientosActivos }, { count: disponibles }, pendientes, misSolicitudes] = await Promise.all([
       consultaCoincidencias,
       consultaRequerimientos,
       supabase.from('inmuebles').select('id', { count: 'exact', head: true }).eq('estado', 'disponible'),
@@ -80,7 +80,16 @@ export default function Inicio() {
             .select('id', { count: 'exact', head: true })
             .eq('estado', 'pendiente')
         : Promise.resolve({ count: null }),
+      // Mis tareas: solicitudes propias devueltas o en revisión (también para el gerente).
+      usuario?.id
+        ? supabase
+            .from('solicitudes_captacion')
+            .select('id, estado')
+            .eq('asesor_id', usuario.id)
+            .in('estado', ['devuelto', 'pendiente'])
+        : Promise.resolve({ data: [] }),
     ]);
+    const propias = misSolicitudes.data || [];
 
     const nuevasValidas = (nuevas || []).filter((c) => c.inmueble || c.referencia);
     setNumeros({
@@ -88,6 +97,8 @@ export default function Inicio() {
       requerimientos: requerimientosActivos || 0,
       disponibles: disponibles || 0,
       pendientes: pendientes.count || 0,
+      devueltas: propias.filter((s) => s.estado === 'devuelto').length,
+      enRevision: propias.filter((s) => s.estado === 'pendiente').length,
     });
     setUltimas(nuevasValidas.slice(0, 5));
   }
@@ -106,7 +117,40 @@ export default function Inicio() {
           Resumen del día{esGerente ? ' de todo el equipo' : ''}.
         </p>
 
+        {numeros.devueltas > 0 && (
+          <a
+            href="/mis-tareas"
+            className="card"
+            style={{
+              display: 'block',
+              textDecoration: 'none',
+              background: '#fff6dc',
+              borderLeft: '4px solid #b58900',
+              padding: 14,
+            }}
+          >
+            <b style={{ color: '#6b5000', fontSize: 15 }}>
+              {numeros.devueltas === 1
+                ? 'Tienes 1 captación devuelta para corregir'
+                : `Tienes ${numeros.devueltas} captaciones devueltas para corregir`}
+            </b>
+            <div style={{ fontSize: 13, color: '#6b5000', marginTop: 3 }}>
+              Mira la observación de la aprobadora, corrige y reenvía →
+            </div>
+          </a>
+        )}
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+          <Tarjeta
+            numero={numeros.devueltas == null ? null : numeros.devueltas + numeros.enRevision}
+            texto={
+              numeros.devueltas
+                ? `Mis tareas pendientes (${numeros.devueltas} por corregir)`
+                : 'Mis tareas pendientes (en revisión)'
+            }
+            href="/mis-tareas"
+            color={numeros.devueltas ? '#8a5300' : undefined}
+          />
           <Tarjeta
             numero={numeros.nuevas}
             texto="Coincidencias nuevas por ofrecer"

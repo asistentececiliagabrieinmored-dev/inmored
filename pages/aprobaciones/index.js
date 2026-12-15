@@ -77,7 +77,19 @@ export default function Aprobaciones() {
       }
 
       const { data, error } = await query;
-      if (!error) setSolicitudes(data || []);
+      if (!error) {
+        // Marca las que el asesor ya corrigió y reenvió (si la tabla de
+        // reenvíos todavía no existe, simplemente no se marca nada).
+        const ids = (data || []).map((s) => s.id);
+        const { data: reenv } = ids.length
+          ? await supabase.from('reenvios_captacion').select('solicitud_id, ronda').in('solicitud_id', ids)
+          : { data: [] };
+        const rondaPorSolicitud = {};
+        (reenv || []).forEach((r) => {
+          rondaPorSolicitud[r.solicitud_id] = Math.max(rondaPorSolicitud[r.solicitud_id] || 0, r.ronda);
+        });
+        setSolicitudes((data || []).map((s) => ({ ...s, rondaReenvio: rondaPorSolicitud[s.id] || null })));
+      }
       setCargando(false);
     }
 
@@ -190,6 +202,11 @@ export default function Aprobaciones() {
             style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}
           >
             <span className="badge">{ESTADO_LABEL[s.estado] || s.estado}</span>
+            {s.estado === 'pendiente' && s.rondaReenvio && (
+              <span className="badge" style={{ marginLeft: 6, background: '#e1f1e6', color: '#1c6434' }}>
+                Corregida · ronda {s.rondaReenvio}
+              </span>
+            )}
             {s.nombre_inmueble && (
               <p style={{ margin: '8px 0 2px', fontWeight: 700, fontSize: 16,color: '#06416A' }}>
                 {s.nombre_inmueble}
