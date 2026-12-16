@@ -58,7 +58,7 @@ export default async function handler(req, res) {
     if (inmuebleId) {
       const { data: inmueble } = await supabaseAdmin
         .from('inmuebles')
-        .select('id, nombre, descripcion, ubicacion, precio_venta, dormitorios, zona_id, tipo_inmueble_id, tipo_transaccion_id, estado')
+        .select('id, nombre, descripcion, ubicacion, precio_venta, moneda_precio, dormitorios, zona_id, tipo_inmueble_id, tipo_transaccion_id, estado')
         .eq('id', inmuebleId)
         .maybeSingle();
       if (!inmueble) {

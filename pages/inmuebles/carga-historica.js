@@ -7,6 +7,34 @@ import { comprimirImagen } from '../../lib/comprimirImagen';
 const BUCKET = 'documentos';
 const ESTADOS_COMERCIALIZABLES = ['disponible', 'en_proceso'];
 
+// Estados que se eligen en este formulario y cómo se guardan en la tabla inmuebles
+// (que usa disponible / en_proceso / cerrado + resultado_cierre).
+const ESTADOS_CARGA = [
+  { valor: 'disponible', label: 'Disponible (en carpeta comercial)' },
+  { valor: 'en_proceso', label: 'En proceso (captación todavía en proceso)' },
+  { valor: 'vendido', label: 'Vendido (la venta se concretó)' },
+  { valor: 'alquilado', label: 'Alquilado (alquiler cerrado)' },
+  { valor: 'no_disponible', label: 'No disponible (venció el plazo y no se cerró)' },
+];
+
+function estadoParaGuardar(estadoForm) {
+  if (estadoForm === 'vendido' || estadoForm === 'alquilado') {
+    return { estado: 'cerrado', resultado_cierre: 'concretada', motivo_cierre: null };
+  }
+  if (estadoForm === 'no_disponible') {
+    return { estado: 'cerrado', resultado_cierre: 'no_concretada', motivo_cierre: 'vencio_contrato' };
+  }
+  return { estado: estadoForm, resultado_cierre: null, motivo_cierre: null };
+}
+
+function simboloMoneda(moneda) {
+  return moneda === 'bob' ? 'Bs' : '$us';
+}
+
+function sinAcentos(texto) {
+  return (texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 export default function CargaHistorica() {
   const router = useRouter();
   const { cargando: cargandoUsuario, sesion, usuario } = useUsuarioActual();
@@ -30,13 +58,22 @@ export default function CargaHistorica() {
   const [zonaId, setZonaId] = useState('');
   const [ubicacion, setUbicacion] = useState('');
   const [dimensiones, setDimensiones] = useState('');
+  const [superficieTerreno, setSuperficieTerreno] = useState('');
+  const [superficieConstruida, setSuperficieConstruida] = useState('');
   const [dormitorios, setDormitorios] = useState('');
   const [banos, setBanos] = useState('');
   const [garajes, setGarajes] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [precioVenta, setPrecioVenta] = useState('');
+  const [monedaPrecio, setMonedaPrecio] = useState('usd');
+  const [tipoCambioOficial, setTipoCambioOficial] = useState(true);
+  const [tipoCambioPreferencial, setTipoCambioPreferencial] = useState('');
   const [porcentajeComision, setPorcentajeComision] = useState('');
-  const [estado, setEstado] = useState('historico');
+  const [exclusiva, setExclusiva] = useState(false);
+  const [tieneExpensas, setTieneExpensas] = useState(false);
+  const [expensasMonto, setExpensasMonto] = useState('');
+  const [expensasMoneda, setExpensasMoneda] = useState('bob');
+  const [estado, setEstado] = useState('');
 
   // Cierre (si ya se vendió/alquiló/cerró)
   const [yaCerrado, setYaCerrado] = useState(false);
@@ -101,6 +138,29 @@ export default function CargaHistorica() {
       setError('Selecciona quién captó originalmente este inmueble.');
       return;
     }
+    if (!estado) {
+      setError('Selecciona el estado actual del inmueble.');
+      return;
+    }
+    if (!tipoCambioOficial && !(Number(tipoCambioPreferencial) > 0)) {
+      setError('Escribe el tipo de cambio preferencial (Bs por cada dólar).');
+      return;
+    }
+    if (tieneExpensas && !(Number(expensasMonto) > 0)) {
+      setError('Escribe el monto de las expensas.');
+      return;
+    }
+    const transaccion = sinAcentos(tiposTransaccion.find((t) => String(t.id) === String(tipoTransaccionId))?.nombre);
+    if (estado === 'vendido' && transaccion && !transaccion.includes('venta')) {
+      setError('"Vendido" es solo para inmuebles en venta. Revisa el tipo de transacción o el estado.');
+      return;
+    }
+    if (estado === 'alquilado' && transaccion.includes('venta')) {
+      setError('"Alquilado" es para alquileres o anticréticos. Revisa el tipo de transacción o el estado.');
+      return;
+    }
+    const conCierre = (estado === 'vendido' || estado === 'alquilado') && yaCerrado;
+    const guardado = estadoParaGuardar(estado);
 
     setEnviando(true);
     try {
@@ -127,20 +187,33 @@ export default function CargaHistorica() {
           tipo_inmueble_id: tipoInmuebleId,
           tipo_transaccion_id: tipoTransaccionId,
           dimensiones,
+          superficie_terreno_m2: superficieTerreno || null,
+          superficie_construida_m2: superficieConstruida || null,
           dormitorios: dormitorios || null,
           banos: banos || null,
           garajes: garajes || null,
           descripcion,
           precio_venta: precioVenta || null,
+          moneda_precio: monedaPrecio,
+          tipo_cambio_oficial: tipoCambioOficial,
+          tipo_cambio_preferencial: tipoCambioOficial ? null : tipoCambioPreferencial,
           porcentaje_comision: porcentajeComision || null,
-          precio_final_venta: yaCerrado ? precioFinal || null : null,
-          estado,
+          exclusiva,
+          tiene_expensas: tieneExpensas,
+          expensas_monto: tieneExpensas ? expensasMonto : null,
+          expensas_moneda: tieneExpensas ? expensasMoneda : null,
+          precio_final_venta: conCierre ? precioFinal || null : null,
+          estado: guardado.estado,
+          resultado_cierre: guardado.resultado_cierre,
+          motivo_cierre: guardado.motivo_cierre,
+          fecha_cierre_captacion:
+            guardado.estado === 'cerrado' ? (conCierre && fechaCierre ? fechaCierre : new Date().toISOString()) : null,
         })
         .select()
         .single();
       if (errorInm) throw errorInm;
 
-      if (yaCerrado) {
+      if (conCierre) {
         const { data: cierre, error: errorCierre } = await supabase
           .from('cierres')
           .insert({
@@ -167,7 +240,7 @@ export default function CargaHistorica() {
       }
 
       setNuevoInmuebleId(inmueble.id);
-      setEstadoGuardado(estado);
+      setEstadoGuardado(guardado.estado);
       setExito(true);
     } catch (err) {
       setError(err.message || 'Ocurrió un error al guardar el registro histórico.');
@@ -237,13 +310,22 @@ export default function CargaHistorica() {
     setZonaId('');
     setUbicacion('');
     setDimensiones('');
+    setSuperficieTerreno('');
+    setSuperficieConstruida('');
     setDormitorios('');
     setBanos('');
     setGarajes('');
     setDescripcion('');
     setPrecioVenta('');
+    setMonedaPrecio('usd');
+    setTipoCambioOficial(true);
+    setTipoCambioPreferencial('');
     setPorcentajeComision('');
-    setEstado('historico');
+    setExclusiva(false);
+    setTieneExpensas(false);
+    setExpensasMonto('');
+    setExpensasMoneda('bob');
+    setEstado('');
     setYaCerrado(false);
     setFechaCierre('');
     setPrecioFinal('');
@@ -464,7 +546,30 @@ export default function CargaHistorica() {
                 </div>
               </div>
 
-              <label>Dimensiones</label>
+              <h4 style={{ margin: '16px 0 4px' }}>Dimensiones</h4>
+              <div className="form-row">
+                <div>
+                  <label>Superficie del terreno (m²)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={superficieTerreno}
+                    onChange={(e) => setSuperficieTerreno(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label>Superficie construida (m²)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={superficieConstruida}
+                    onChange={(e) => setSuperficieConstruida(e.target.value)}
+                  />
+                </div>
+              </div>
+              <label>Otras medidas (opcional, ej: frente 10 m x fondo 30 m)</label>
               <input type="text" value={dimensiones} onChange={(e) => setDimensiones(e.target.value)} />
 
               <div className="form-row">
@@ -483,23 +588,88 @@ export default function CargaHistorica() {
               <label>Descripción</label>
               <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
 
+              <h4 style={{ margin: '16px 0 4px' }}>Precio</h4>
               <div className="form-row">
                 <div>
-                  <label>Precio de venta / referencia ($us)</label>
+                  <label>Precio de venta / referencia ({simboloMoneda(monedaPrecio)})</label>
                   <input type="number" value={precioVenta} onChange={(e) => setPrecioVenta(e.target.value)} />
                 </div>
                 <div>
-                  <label>% de comisión pactado</label>
-                  <input type="number" step="0.01" value={porcentajeComision} onChange={(e) => setPorcentajeComision(e.target.value)} />
+                  <label>Moneda</label>
+                  <select value={monedaPrecio} onChange={(e) => setMonedaPrecio(e.target.value)}>
+                    <option value="usd">Dólares (USD)</option>
+                    <option value="bob">Bolivianos (BOB)</option>
+                  </select>
                 </div>
               </div>
+              <label>Tipo de cambio</label>
+              <select
+                value={tipoCambioOficial ? 'oficial' : 'preferencial'}
+                onChange={(e) => setTipoCambioOficial(e.target.value === 'oficial')}
+              >
+                <option value="oficial">Oficial</option>
+                <option value="preferencial">Otro tipo de cambio (preferencial)</option>
+              </select>
+              {!tipoCambioOficial && (
+                <>
+                  <label>Tipo de cambio preferencial (Bs por cada dólar)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={tipoCambioPreferencial}
+                    onChange={(e) => setTipoCambioPreferencial(e.target.value)}
+                    placeholder="Ej: 13.50"
+                  />
+                </>
+              )}
+
+              <label>% de comisión pactado</label>
+              <input type="number" step="0.01" value={porcentajeComision} onChange={(e) => setPorcentajeComision(e.target.value)} />
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 400, marginTop: 12 }}>
+                <input
+                  type="checkbox"
+                  style={{ width: 'auto' }}
+                  checked={exclusiva}
+                  onChange={(e) => setExclusiva(e.target.checked)}
+                />
+                Tiene exclusiva con InmoRed
+              </label>
+
+              <label>¿Tiene expensas?</label>
+              <select value={tieneExpensas ? 'si' : 'no'} onChange={(e) => setTieneExpensas(e.target.value === 'si')}>
+                <option value="no">No</option>
+                <option value="si">Sí</option>
+              </select>
+              {tieneExpensas && (
+                <div className="form-row">
+                  <div>
+                    <label>Monto de las expensas ({simboloMoneda(expensasMoneda)})</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={expensasMonto}
+                      onChange={(e) => setExpensasMonto(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label>Moneda de las expensas</label>
+                    <select value={expensasMoneda} onChange={(e) => setExpensasMoneda(e.target.value)}>
+                      <option value="bob">Bolivianos (BOB)</option>
+                      <option value="usd">Dólares (USD)</option>
+                    </select>
+                  </div>
+                </div>
+              )}
 
               <label>Estado actual del inmueble</label>
-              <select value={estado} onChange={(e) => setEstado(e.target.value)}>
-                <option value="historico">Histórico (registro de referencia)</option>
-                <option value="disponible">Disponible (sigue en cartera)</option>
-                <option value="en_proceso">En proceso</option>
-                <option value="cerrado">Cerrado (vendido/alquilado)</option>
+              <select value={estado} onChange={(e) => setEstado(e.target.value)} required>
+                <option value="">Selecciona...</option>
+                {ESTADOS_CARGA.map((s) => (
+                  <option key={s.valor} value={s.valor}>{s.label}</option>
+                ))}
               </select>
               {ESTADOS_COMERCIALIZABLES.includes(estado) && (
                 <p className="solo-lectura-nota">
@@ -509,8 +679,9 @@ export default function CargaHistorica() {
               )}
             </div>
 
+            {(estado === 'vendido' || estado === 'alquilado') && (
             <div className="form-section">
-              <h3>¿Ya se vendió, alquiló o cerró antes de cargarlo aquí?</h3>
+              <h3>Datos del cierre (opcional)</h3>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 400 }}>
                 <input
                   type="checkbox"
@@ -518,7 +689,7 @@ export default function CargaHistorica() {
                   checked={yaCerrado}
                   onChange={(e) => setYaCerrado(e.target.checked)}
                 />
-                Sí, este inmueble ya tuvo un cierre (quiero registrar el ingreso histórico)
+                Quiero registrar la fecha, el precio final y la comisión de este cierre
               </label>
 
               {yaCerrado && (
@@ -529,11 +700,11 @@ export default function CargaHistorica() {
                       <input type="date" value={fechaCierre} onChange={(e) => setFechaCierre(e.target.value)} />
                     </div>
                     <div>
-                      <label>Precio final de la transacción ($us)</label>
+                      <label>Precio final de la transacción ({simboloMoneda(monedaPrecio)})</label>
                       <input type="number" value={precioFinal} onChange={(e) => setPrecioFinal(e.target.value)} />
                     </div>
                   </div>
-                  <label>Comisión total percibida por la oficina ($us)</label>
+                  <label>Comisión total percibida por la oficina ({simboloMoneda(monedaPrecio)})</label>
                   <input type="number" value={comisionTotal} onChange={(e) => setComisionTotal(e.target.value)} />
                   <p style={{ fontSize: 12, color: '#888' }}>
                     Por simplicidad, este ingreso histórico se registra completo a nombre de
@@ -543,6 +714,7 @@ export default function CargaHistorica() {
                 </div>
               )}
             </div>
+            )}
           </div>
 
           <button type="submit" className="boton-enviar-fijo" disabled={enviando}>

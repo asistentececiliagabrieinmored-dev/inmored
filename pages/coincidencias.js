@@ -63,7 +63,7 @@ export default function Coincidencias() {
         .select(
           `id, estado, precio_arriba, fecha_estado, fecha_deteccion,
            requerimiento:requerimientos(id, nombre_requerimiento, asesor_id, estado, asesor:usuarios(nombre)),
-           inmueble:inmuebles(id, nombre, ubicacion, precio_venta, dormitorios, banos, captador:usuarios(nombre, telefono)),
+           inmueble:inmuebles(id, nombre, ubicacion, precio_venta, moneda_precio, dormitorios, banos, captador:usuarios(nombre, telefono)),
            referencia:referencias_externas(id, ubicacion, descripcion, precio, moneda, dormitorios,
              contacto_nombre, contacto_telefono)`
         )

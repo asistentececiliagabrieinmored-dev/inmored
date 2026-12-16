@@ -109,7 +109,7 @@ export default function Inmuebles() {
       let query = supabase
         .from('inmuebles')
         .select(
-          `id, nombre, ubicacion, precio_venta, estado, zona_id, tipo_inmueble_id,
+          `id, nombre, ubicacion, precio_venta, moneda_precio, estado, zona_id, tipo_inmueble_id,
            captador:usuarios(nombre)`
         )
         .order('fecha_creacion', { ascending: false });
@@ -311,7 +311,7 @@ export default function Inmuebles() {
             </p>
             <p style={{ margin: 0, color: '#555' }}>
               {inmueble.precio_venta
-                ? `$us ${Number(inmueble.precio_venta).toLocaleString()}`
+                ? `${inmueble.moneda_precio === 'bob' ? 'Bs' : '$us'} ${Number(inmueble.precio_venta).toLocaleString()}`
                 : 'Precio no definido'}
             </p>
             <p style={{ margin: '4px 0 0', color: '#888', fontSize: 12 }}>

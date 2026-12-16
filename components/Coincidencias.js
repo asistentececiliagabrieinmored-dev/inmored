@@ -301,7 +301,7 @@ export function InmueblesParaOfrecer({ requerimientoId, sesion, usuarioId, recal
         .from('coincidencias')
         .select(
           `id, estado, precio_arriba, fecha_estado,
-           inmueble:inmuebles(id, nombre, ubicacion, precio_venta, dormitorios, banos, captador:usuarios(nombre, telefono)),
+           inmueble:inmuebles(id, nombre, ubicacion, precio_venta, moneda_precio, dormitorios, banos, captador:usuarios(nombre, telefono)),
            referencia:referencias_externas(id, ubicacion, descripcion, precio, moneda, dormitorios,
              contacto_nombre, contacto_telefono)`
         )
@@ -343,7 +343,7 @@ export function TarjetaInmuebleOfrecer({ c, tipoCambio, onCambiar, guardando, et
           ? `${i.nombre || i.ubicacion || `Inmueble #${i.id}`} (propio)`
           : `${r.ubicacion || r.descripcion?.slice(0, 60) || 'Sin ubicación'} (referencia)`;
         const precio = i
-          ? formatearMonto(i.precio_venta, 'usd')
+          ? montoConEquivalente(i.precio_venta, i.moneda_precio || 'usd', tipoCambio)
           : montoConEquivalente(r.precio, r.moneda, tipoCambio);
         const ambientes = [
           (i || r).dormitorios ? `${(i || r).dormitorios} dorm.` : null,

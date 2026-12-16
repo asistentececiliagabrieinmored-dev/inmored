@@ -98,6 +98,12 @@ Cada captación tiene su carpeta en el Drive de la cuenta de Google de InmoRed, 
 - El registro de cuentas nuevas en Supabase Auth estaba abierto (`disable_signup: false`): conviene apagarlo y crear usuarios desde el panel.
 - Rutas de API nuevas: siempre `usuarioDesdeRequest` si usan `supabaseAdmin`.
 
+## Carga histórica: campos nuevos (2026-12-16)
+
+- `supabase/inmuebles_carga_historica_campos.sql` agrega a `inmuebles`: `exclusiva`, `moneda_precio` (usd/bob, por defecto usd), `tipo_cambio_oficial` + `tipo_cambio_preferencial` (Bs por dólar), `superficie_terreno_m2`, `superficie_construida_m2`, `tiene_expensas`, `expensas_monto`, `expensas_moneda`. `dimensiones` queda como "Otras medidas" (texto libre).
+- Estados en `carga-historica.js` (no se agregaron valores nuevos a `inmuebles.estado`): Disponible → `disponible`; En proceso → `en_proceso`; Vendido / Alquilado → `cerrado` + `resultado_cierre = concretada` (se distinguen por el tipo de transacción; Vendido solo con venta, Alquilado con alquiler/anticrético); No disponible → `cerrado` + `no_concretada` + `motivo_cierre = vencio_contrato`. `historico` ya no se ofrece, pero los registros viejos lo conservan.
+- El cruce y los listados leen `moneda_precio` y convierten bolivianos con `tipo_cambio_bob_usd`.
+
 ## Roles
 
 - **asesor**: capta inmuebles, sube documentación, gestiona sus propias solicitudes

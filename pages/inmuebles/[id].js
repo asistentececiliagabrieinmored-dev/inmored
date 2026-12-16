@@ -80,6 +80,8 @@ export default function DetalleInmueble() {
       .select(
         `id, nombre, ubicacion, latitud, longitud, precio_venta, porcentaje_comision, estado,
          zona_id, dimensiones, dormitorios, banos, garajes, descripcion,
+         moneda_precio, tipo_cambio_oficial, tipo_cambio_preferencial, exclusiva,
+         superficie_terreno_m2, superficie_construida_m2, tiene_expensas, expensas_monto, expensas_moneda,
          carpeta_drive_url, resultado_cierre, motivo_cierre, nota_cierre,
          tipo_inmueble:tipos_inmueble(nombre),
          tipo_transaccion:tipos_transaccion(nombre),
@@ -341,7 +343,24 @@ export default function DetalleInmueble() {
             <h3>Resumen</h3>
             <p><b>Propietario:</b> {inmueble.propietario?.nombre}</p>
             <p><b>Captador:</b> {inmueble.captador?.nombre || inmueble.captador?.email || '—'}</p>
-            <p><b>Dimensiones:</b> {inmueble.dimensiones || '—'}</p>
+            <p>
+              <b>Terreno:</b> {inmueble.superficie_terreno_m2 != null ? `${Number(inmueble.superficie_terreno_m2).toLocaleString()} m²` : '—'} ·{' '}
+              <b>Construcción:</b> {inmueble.superficie_construida_m2 != null ? `${Number(inmueble.superficie_construida_m2).toLocaleString()} m²` : '—'}
+            </p>
+            {inmueble.dimensiones && <p><b>Otras medidas:</b> {inmueble.dimensiones}</p>}
+            <p>
+              <b>Exclusiva:</b> {inmueble.exclusiva ? 'Sí' : 'No'} ·{' '}
+              <b>Tipo de cambio:</b>{' '}
+              {inmueble.tipo_cambio_oficial === false && inmueble.tipo_cambio_preferencial
+                ? `Preferencial (${inmueble.tipo_cambio_preferencial} Bs/$us)`
+                : 'Oficial'}
+            </p>
+            <p>
+              <b>Expensas:</b>{' '}
+              {inmueble.tiene_expensas
+                ? `${inmueble.expensas_moneda === 'usd' ? '$us' : 'Bs'} ${Number(inmueble.expensas_monto || 0).toLocaleString()}`
+                : 'No'}
+            </p>
             <p>
               <b>Dormitorios:</b> {inmueble.dormitorios ?? '—'} ·{' '}
               <b>Baños:</b> {inmueble.banos ?? '—'} ·{' '}
@@ -456,7 +475,7 @@ export default function DetalleInmueble() {
 
             <div className="form-row">
               <div>
-                <label>Precio de venta ($us)</label>
+                <label>Precio de venta ({inmueble.moneda_precio === 'bob' ? 'Bs' : '$us'})</label>
                 <input type="number" value={precioVenta} onChange={(e) => setPrecioVenta(e.target.value)} />
               </div>
               <div>
