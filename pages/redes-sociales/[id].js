@@ -21,9 +21,10 @@ export default function EditarMaterialRedes() {
     verificarPermiso();
   }, [cargandoUsuario, sesion, id]);
 
-  // Solo quien lo cargó y el gerente pueden editar (la base de datos también lo exige).
+  // Solo quien lo cargó, el gerente y el asistente administrativo pueden editar
+  // (la base de datos también lo exige).
   async function verificarPermiso() {
-    if (rolNombre === 'gerente_operaciones') {
+    if (rolNombre === 'gerente_operaciones' || rolNombre === 'asistente_administrativo') {
       setPermiso(true);
       return;
     }
@@ -38,7 +39,7 @@ export default function EditarMaterialRedes() {
         <h1 className={estilos.titulo}>Editar inmueble</h1>
         {permiso === null && <p className={estilos.mensaje}>Cargando...</p>}
         {permiso === false && (
-          <p className={estilos.mensaje}>Solo quien cargó este inmueble o el gerente de operaciones pueden editarlo.</p>
+          <p className={estilos.mensaje}>Solo quien cargó este inmueble, el gerente de operaciones o el asistente administrativo pueden editarlo.</p>
         )}
         {permiso === true && <FormularioMaterialRedes materialId={id} />}
       </main>

@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
 
+// Dominio interno para cuentas sin correo real (ej. "asistente" -> asistente@inmored.local).
+const DOMINIO_INTERNO = 'inmored.local';
+
+function aCorreo(texto) {
+  const limpio = texto.trim().toLowerCase();
+  return limpio.includes('@') ? limpio : `${limpio}@${DOMINIO_INTERNO}`;
+}
+
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,14 +30,14 @@ export default function Login() {
     setLoading(true);
 
     const { error } = await supabase.auth.signInWithPassword({
-      email,
+      email: aCorreo(email),
       password,
     });
 
     setLoading(false);
 
     if (error) {
-      setError('Correo o contraseña incorrectos.');
+      setError('Usuario o contraseña incorrectos.');
       return;
     }
 
@@ -43,8 +51,11 @@ export default function Login() {
       <form onSubmit={handleLogin}>
         {error && <p className="error-text">{error}</p>}
         <input
-          type="email"
-          placeholder="Correo"
+          type="text"
+          placeholder="Correo o usuario"
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required

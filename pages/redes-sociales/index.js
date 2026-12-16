@@ -12,6 +12,8 @@ export default function RedesSociales() {
   const router = useRouter();
   const { cargando: cargandoUsuario, sesion, usuario, rolNombre } = useUsuarioActual();
   const esGerente = rolNombre === 'gerente_operaciones';
+  // El asistente administrativo puede editar cualquier inmueble de redes (no cambia su estado).
+  const editaTodo = esGerente || rolNombre === 'asistente_administrativo';
 
   const [tiposInmueble, setTiposInmueble] = useState([]);
   const [tiposTransaccion, setTiposTransaccion] = useState([]);
@@ -175,7 +177,7 @@ export default function RedesSociales() {
                 key={m.id}
                 material={m}
                 esGerente={esGerente}
-                puedeEditar={esGerente || (usuario && usuario.id === m.cargado_por_usuario_id)}
+                puedeEditar={editaTodo || (usuario && usuario.id === m.cargado_por_usuario_id)}
                 onCambiarDisponible={handleCambiarDisponible}
               />
             ))}
