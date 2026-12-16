@@ -3,8 +3,8 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
 import { sincronizarCarpetaDrive } from '../../lib/driveCliente';
-import { cargarHistorial } from '../../lib/historialCaptacion';
-import HistorialRevision from '../../components/HistorialRevision';
+import { cargarHistorial, cargarNombreAprobadora, recorridoSolicitud } from '../../lib/historialCaptacion';
+import HistorialRevision, { EtiquetaBandeja } from '../../components/HistorialRevision';
 
 // Motivos cortos cuando la captación no se completa (la carpeta de Drive
 // pasa a Captaciones / Cerradas / Captación incompleta).
@@ -34,6 +34,8 @@ export default function DetalleSolicitud() {
   const [documentos, setDocumentos] = useState([]);
   const [observaciones, setObservaciones] = useState([]);
   const [reenvios, setReenvios] = useState([]);
+  const [nombreAprobadora, setNombreAprobadora] = useState('Gerente de operaciones');
+  const [fechaCierre, setFechaCierre] = useState(null);
   const [cargando, setCargando] = useState(true);
 
   const [mostrarDevolver, setMostrarDevolver] = useState(false);
@@ -86,12 +88,24 @@ export default function DetalleSolicitud() {
       })
     );
     // Devoluciones de la aprobadora y reenvíos corregidos del asesor.
-    const historial = await cargarHistorial(Number(id));
+    const [historial, aprobadora] = await Promise.all([cargarHistorial(Number(id)), cargarNombreAprobadora()]);
+    // Si ya se aprobó, el día en que se creó el inmueble marca el cierre.
+    let cierre = null;
+    if (sol?.estado === 'aprobado') {
+      const { data: inm } = await supabase
+        .from('inmuebles')
+        .select('fecha_creacion')
+        .eq('solicitud_id', sol.id)
+        .maybeSingle();
+      cierre = inm?.fecha_creacion || null;
+    }
 
     setSolicitud(sol);
     setDocumentos(documentosConUrl);
     setObservaciones(historial.observaciones);
     setReenvios(historial.reenvios);
+    setNombreAprobadora(aprobadora);
+    setFechaCierre(cierre);
     setCargando(false);
   }
 
@@ -266,6 +280,19 @@ export default function DetalleSolicitud() {
             Corregida por el asesor · ronda {reenvios[reenvios.length - 1].ronda}
           </span>
         )}
+        <div style={{ marginTop: 6 }}>
+          <EtiquetaBandeja
+            bandeja={
+              recorridoSolicitud({
+                solicitud,
+                observaciones,
+                reenvios,
+                nombreAsesor: solicitud.asesor?.nombre || solicitud.asesor?.email,
+                nombreAprobadora,
+              }).bandejaActual
+            }
+          />
+        </div>
         {solicitud.estado === 'devuelto' && (
           <p style={{ fontSize: 13, color: '#6b5000', margin: '8px 0 0' }}>
             Esperando que el asesor corrija y la reenvíe. Ya le aparece en sus tareas pendientes.
@@ -342,12 +369,17 @@ export default function DetalleSolicitud() {
                
           </div>
 
-          {observaciones.length > 0 && (
-            <div className="form-section">
-              <h3>Historial de rondas</h3>
-              <HistorialRevision observaciones={observaciones} reenvios={reenvios} />
-            </div>
-          )}
+          <div className="form-section">
+            <h3>Historial y bandejas</h3>
+            <HistorialRevision
+              solicitud={solicitud}
+              observaciones={observaciones}
+              reenvios={reenvios}
+              nombreAsesor={solicitud.asesor?.nombre || solicitud.asesor?.email}
+              nombreAprobadora={nombreAprobadora}
+              fechaCierre={fechaCierre}
+            />
+          </div>
 
           {solicitud.motivo_rechazo && (
             <div className="form-section">

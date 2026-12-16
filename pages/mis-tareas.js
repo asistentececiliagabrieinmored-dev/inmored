@@ -2,7 +2,14 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
 import { useUsuarioActual } from '../lib/useUsuarioActual';
-import { cargarHistorial, ultimaObservacion, formatearFecha } from '../lib/historialCaptacion';
+import {
+  cargarHistorial,
+  cargarNombreAprobadora,
+  recorridoSolicitud,
+  ultimaObservacion,
+  formatearFecha,
+} from '../lib/historialCaptacion';
+import HistorialRevision, { EtiquetaBandeja } from '../components/HistorialRevision';
 
 // Mis tareas pendientes: las solicitudes de captación del usuario que la
 // aprobadora DEVOLVIÓ (para corregir y reenviar), las que están en revisión
@@ -29,6 +36,45 @@ function Titulo({ s }) {
   );
 }
 
+// Etiqueta "En bandeja de ..." y botón "Ver detalles" que despliega el
+// recorrido completo con los días en cada bandeja.
+function Detalles({ s, historial, nombreAsesor, nombreAprobadora, abierta, alternar }) {
+  const { bandejaActual } = recorridoSolicitud({
+    solicitud: s,
+    observaciones: historial.observaciones,
+    reenvios: historial.reenvios,
+    nombreAsesor,
+    nombreAprobadora,
+  });
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '4px 0 8px' }}>
+        <EtiquetaBandeja bandeja={bandejaActual} />
+        <button
+          type="button"
+          onClick={alternar}
+          className="btn-secondary"
+          style={{ width: 'auto', padding: '4px 12px', fontSize: 13, margin: 0 }}
+          aria-expanded={abierta}
+        >
+          {abierta ? 'Ocultar detalles' : 'Ver detalles'}
+        </button>
+      </div>
+      {abierta && (
+        <div style={{ background: '#f6f8fa', borderRadius: 10, padding: '12px 12px 4px', margin: '0 0 10px' }}>
+          <HistorialRevision
+            solicitud={s}
+            observaciones={historial.observaciones}
+            reenvios={historial.reenvios}
+            nombreAsesor={nombreAsesor}
+            nombreAprobadora={nombreAprobadora}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 function Seccion({ titulo, children }) {
   return (
     <h3 style={{ color: '#06416A', margin: '22px 0 8px', fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.5 }}>
@@ -43,6 +89,9 @@ export default function MisTareas() {
   const [solicitudes, setSolicitudes] = useState([]);
   const [historial, setHistorial] = useState({ observaciones: [], reenvios: [] });
   const [cargando, setCargando] = useState(true);
+  const [nombreAprobadora, setNombreAprobadora] = useState('Gerente de operaciones');
+  const [abiertas, setAbiertas] = useState({});
+  const alternar = (id) => setAbiertas((a) => ({ ...a, [id]: !a[id] }));
 
   useEffect(() => {
     if (cargandoUsuario) return;
@@ -72,7 +121,12 @@ export default function MisTareas() {
       .order('fecha_envio', { ascending: false });
     const lista = data || [];
     setSolicitudes(lista);
-    setHistorial(await cargarHistorial(lista.filter((s) => s.estado !== 'rechazado').map((s) => s.id)));
+    const [hist, aprobadora] = await Promise.all([
+      cargarHistorial(lista.map((s) => s.id)),
+      cargarNombreAprobadora(),
+    ]);
+    setHistorial(hist);
+    setNombreAprobadora(aprobadora);
     setCargando(false);
   }
 
@@ -117,6 +171,14 @@ export default function MisTareas() {
                     Devuelta para corregir
                   </span>
                   <Titulo s={s} />
+                  <Detalles
+                    s={s}
+                    historial={historial}
+                    nombreAsesor={usuario.nombre || 'ti'}
+                    nombreAprobadora={nombreAprobadora}
+                    abierta={!!abiertas[s.id]}
+                    alternar={() => alternar(s.id)}
+                  />
                   {obs && (
                     <div style={{ background: '#fff8e5', borderRadius: 10, padding: 10, margin: '6px 0 10px' }}>
                       <div style={{ fontSize: 12, color: '#6b5000', marginBottom: 4 }}>
@@ -150,11 +212,19 @@ export default function MisTareas() {
                 <div key={s.id} className="card">
                   <span className="badge">Esperando aprobación</span>
                   <Titulo s={s} />
-                  <p style={{ margin: 0, color: '#555', fontSize: 13 }}>
+                  <p style={{ margin: '0 0 4px', color: '#555', fontSize: 13 }}>
                     {ultimoReenvio
                       ? `Reenviada el ${formatearFecha(ultimoReenvio.fecha)} (ronda ${ultimoReenvio.ronda})`
                       : `Enviada el ${formatearFecha(s.fecha_envio)}`}
                   </p>
+                  <Detalles
+                    s={s}
+                    historial={historial}
+                    nombreAsesor={usuario.nombre || 'ti'}
+                    nombreAprobadora={nombreAprobadora}
+                    abierta={!!abiertas[s.id]}
+                    alternar={() => alternar(s.id)}
+                  />
                 </div>
               );
             })}
@@ -178,6 +248,16 @@ export default function MisTareas() {
                         {s.motivo_rechazo}
                       </p>
                     )}
+                    <div style={{ marginTop: 8 }}>
+                      <Detalles
+                    s={s}
+                    historial={historial}
+                    nombreAsesor={usuario.nombre || 'ti'}
+                    nombreAprobadora={nombreAprobadora}
+                    abierta={!!abiertas[s.id]}
+                    alternar={() => alternar(s.id)}
+                  />
+                    </div>
                   </div>
                 ))}
               </>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
 
@@ -8,6 +8,13 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+
+  // Si ya hay sesión abierta, directo al Inicio.
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) router.replace('/inicio');
+    });
+  }, [router]);
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -26,7 +33,8 @@ export default function Login() {
       return;
     }
 
-    router.push('/inicio');
+    // Al iniciar sesión siempre se entra por el Inicio.
+    router.replace('/inicio');
   }
 
   return (

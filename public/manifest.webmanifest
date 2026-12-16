@@ -3,7 +3,7 @@
   "short_name": "InmoRed",
   "description": "Gestión de captaciones, inmuebles y requerimientos de InmoRed",
   "lang": "es",
-  "start_url": "/inmuebles",
+  "start_url": "/inicio",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

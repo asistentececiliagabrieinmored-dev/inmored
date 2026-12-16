@@ -108,7 +108,7 @@ export default function FormularioSolicitudCaptacion({ solicitudId = null }) {
     const { data: sol } = await supabase
       .from('solicitudes_captacion')
       .select(
-        `id, estado, asesor_id, propietario_id, tipo_inmueble_id, tipo_transaccion_id,
+        `id, estado, fecha_envio, asesor_id, propietario_id, tipo_inmueble_id, tipo_transaccion_id,
          dimensiones, dormitorios, banos, garajes, descripcion, nombre_inmueble, ubicacion,
          precio_referencia, motivo_rechazo, carpeta_drive_url,
          propietario:propietarios(id, nombre, ci, telefono)`
@@ -453,11 +453,16 @@ export default function FormularioSolicitudCaptacion({ solicitudId = null }) {
               ronda {ultimaDevolucion.ronda}
             </p>
             <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{ultimaDevolucion.observacion}</p>
-            {historial.observaciones.length + historial.reenvios.length > 1 && (
+            {historial.observaciones.length > 0 && (
               <details style={{ marginTop: 10 }}>
-                <summary style={{ cursor: 'pointer', fontSize: 13 }}>Ver historial de rondas</summary>
+                <summary style={{ cursor: 'pointer', fontSize: 13 }}>Ver historial y días en cada bandeja</summary>
                 <div style={{ marginTop: 8 }}>
-                  <HistorialRevision observaciones={historial.observaciones} reenvios={historial.reenvios} />
+                  <HistorialRevision
+                    solicitud={solicitud}
+                    observaciones={historial.observaciones}
+                    reenvios={historial.reenvios}
+                    nombreAsesor={usuarioFila?.nombre}
+                  />
                 </div>
               </details>
             )}
