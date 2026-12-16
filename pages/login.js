@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
 
-// Dominio interno para cuentas sin correo real (ej. "asistente" -> asistente@inmored.local).
+// Dominio interno para cuentas sin correo real (ej. "adriant" -> adriant@inmored.local).
 const DOMINIO_INTERNO = 'inmored.local';
 
 function aCorreo(texto) {

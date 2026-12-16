@@ -7,7 +7,7 @@
 -- estado Disponible / No disponible (eso sigue siendo solo del gerente).
 --
 -- ANTES de correr esto: crear el usuario en Supabase > Authentication >
--- Users > Add user > Create new user, con el correo asistente@inmored.local,
+-- Users > Add user > Create new user, con el correo adriant@inmored.local,
 -- la contraseña elegida y "Auto Confirm User" marcado.
 -- Si usas otro nombre de usuario, cambia el correo y el nombre en el paso 3.
 -- =============================================================================
@@ -69,26 +69,26 @@ create policy "Autor o gerente pueden quitar imágenes de material de redes"
   ));
 
 -- 3. El usuario del asistente en la tabla usuarios ----------------------------
--- (cambia 'Asistente administrativo' por su nombre real si quieres)
+-- (cambia 'Adriant' por su nombre completo si quieres)
 insert into usuarios (nombre, email, rol_id, activo, auth_user_id)
-select 'Asistente administrativo',
-       'asistente@inmored.local',
+select 'Adriant',
+       'adriant@inmored.local',
        (select id from roles where nombre = 'asistente_administrativo'),
        true,
-       (select id from auth.users where email = 'asistente@inmored.local')
-where not exists (select 1 from usuarios where lower(email) = 'asistente@inmored.local');
+       (select id from auth.users where email = 'adriant@inmored.local')
+where not exists (select 1 from usuarios where lower(email) = 'adriant@inmored.local');
 
 -- Si la fila ya existía (por ejemplo, creada sola al dar de alta el usuario),
 -- se le asigna el rol y se vincula igual.
 update usuarios
 set rol_id = (select id from roles where nombre = 'asistente_administrativo'),
     activo = true,
-    auth_user_id = coalesce(auth_user_id, (select id from auth.users where email = 'asistente@inmored.local'))
-where lower(email) = 'asistente@inmored.local';
+    auth_user_id = coalesce(auth_user_id, (select id from auth.users where email = 'adriant@inmored.local'))
+where lower(email) = 'adriant@inmored.local';
 
 NOTIFY pgrst, 'reload schema';
 
 -- 4. Para revisar (no cambia nada): debe salir una fila con auth_user_id lleno
 select u.id, u.nombre, u.email, r.nombre as rol, u.auth_user_id
 from usuarios u join roles r on r.id = u.rol_id
-where u.email = 'asistente@inmored.local';
+where u.email = 'adriant@inmored.local';
