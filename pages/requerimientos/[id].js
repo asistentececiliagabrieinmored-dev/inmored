@@ -128,9 +128,13 @@ export default function EditarRequerimiento() {
         if (errorZonas) throw errorZonas;
       }
 
+      const { data: sesionActual } = await supabase.auth.getSession();
       const respuesta = await fetch('/api/requerimientos/notificar', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sesionActual?.session?.access_token || ''}`,
+        },
         body: JSON.stringify({ requerimientoId: Number(id) }),
       });
       const datos = await respuesta.json();

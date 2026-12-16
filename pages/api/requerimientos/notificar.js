@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../../../lib/supabaseAdmin';
+import { usuarioDesdeRequest } from '../../../lib/usuarioServidor';
 import {
   buscarCoincidenciasParaRequerimiento,
   criteriosDesdeRequerimiento,
@@ -19,6 +20,14 @@ async function enviarMensajeTelegram(chatId, texto) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método no permitido' });
+    return;
+  }
+
+  // Solo usuarios de InmoRed con sesión: la respuesta trae contactos de
+  // referencias externas y datos de inmuebles.
+  const usuario = await usuarioDesdeRequest(req);
+  if (!usuario) {
+    res.status(401).json({ error: 'Sesión no válida' });
     return;
   }
 

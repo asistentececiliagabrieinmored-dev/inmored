@@ -91,6 +91,13 @@ Cada captación tiene su carpeta en el Drive de la cuenta de Google de InmoRed, 
 - Login y la app instalada (PWA, `start_url`) entran siempre por `/inicio`.
 - SQL: `supabase/captaciones_devueltas_reenvio.sql` (tabla `reenvios_captacion`, permisos para que el asesor corrija su solicitud devuelta, y trigger `trg_proteger_solicitud_captacion`: fuera del gerente y del servidor, solo se modifica una solicitud devuelta).
 
+## Seguridad de datos de propietarios (2026-12-15)
+
+- Auditoría sin sesión con la clave pública: todas las tablas devuelven 0 filas (RLS OK) y `documentos-privados` no se lista. Problemas encontrados: el bucket público `documentos` se podía listar sin sesión (y tenía `solicitudes/2` con un carnet de propietario de antes del bucket privado), y `/api/requerimientos/notificar` respondía sin sesión (devolvía contactos de referencias externas).
+- `notificar.js` ahora exige sesión (`usuarioDesdeRequest`); las páginas de requerimientos mandan el token. `supabase/seguridad_storage_propietarios.sql` rehace las reglas de Storage de ambos buckets (solo `es_usuario_inmored()`); los enlaces públicos de fotos siguen funcionando.
+- El registro de cuentas nuevas en Supabase Auth estaba abierto (`disable_signup: false`): conviene apagarlo y crear usuarios desde el panel.
+- Rutas de API nuevas: siempre `usuarioDesdeRequest` si usan `supabaseAdmin`.
+
 ## Roles
 
 - **asesor**: capta inmuebles, sube documentación, gestiona sus propias solicitudes
