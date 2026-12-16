@@ -569,8 +569,6 @@ export default function CargaHistorica() {
                   />
                 </div>
               </div>
-              <label>Otras medidas (opcional, ej: frente 10 m x fondo 30 m)</label>
-              <input type="text" value={dimensiones} onChange={(e) => setDimensiones(e.target.value)} />
 
               <div className="form-row">
                 <div>
