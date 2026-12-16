@@ -112,7 +112,7 @@ export default function Inicio() {
       </div>
 
       <div className="container">
-        <h2 style={{ marginTop: 0, marginBottom: 2 }}>Hola{nombre ? `, ${nombre}` : ''}</h2>
+        <h2 style={{ marginTop: 0, marginBottom: 2 }}>¡Hola{nombre ? `, ${nombre}` : ''}!</h2>
         <p style={{ marginTop: 0, color: '#666', fontSize: 14 }}>
           Resumen del día{esGerente ? ' de todo el equipo' : ''}.
         </p>
