@@ -102,6 +102,24 @@ export default function ReferenciasExternas() {
             <div key={r.id} className="card" style={{ position: 'relative' }}>
               <div style={{ position: 'absolute', top: 10, right: 12, display: 'flex', gap: 4 }}>
                 <a
+                  href={`/referencias/${r.id}?ver=1`}
+                  title="Ver (sin editar)"
+                  aria-label="Ver referencia"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 30,
+                    height: 30,
+                    color: '#666',
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </a>
+                <a
                   href={`/referencias/${r.id}`}
                   title="Editar"
                   style={{
@@ -163,7 +181,7 @@ export default function ReferenciasExternas() {
 
               {(!r.activa || vencida) && <span className="badge">{!r.activa ? 'inactiva' : 'vencida'}</span>}
 
-              <p style={{ margin: '8px 0 2px', fontWeight: 700, fontSize: 16, color: '#06416A', paddingRight: 72 }}>
+              <p style={{ margin: '8px 0 2px', fontWeight: 700, fontSize: 16, color: '#06416A', paddingRight: 108 }}>
                 {titulo}
               </p>
               <p style={{ margin: '0 0 4px', fontWeight: 500 }}>

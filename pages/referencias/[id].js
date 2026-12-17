@@ -11,6 +11,8 @@ function aInputDate(fechaIso) {
 export default function EditarReferencia() {
   const router = useRouter();
   const { id } = router.query;
+  // /referencias/ID?ver=1 → solo lectura (ícono de ojo del listado).
+  const soloLectura = router.query.ver === '1';
   const { cargando: cargandoUsuario, sesion } = useUsuarioActual();
 
   const [tiposInmueble, setTiposInmueble] = useState([]);
@@ -168,7 +170,7 @@ export default function EditarReferencia() {
       </div>
 
       <div className="container">
-        <h2>Editar referencia externa</h2>
+        <h2>{soloLectura ? 'Referencia externa' : 'Editar referencia externa'}</h2>
         <p style={{ color: '#666', fontSize: 13, marginTop: -8 }}>
           {origen === 'telegram_bot' ? 'Cargada por el bot de Telegram' : 'Cargada manualmente desde la web'}
           {contadorContactos ? ` · Consultada ${contadorContactos} vez(es)` : ''}
@@ -181,9 +183,16 @@ export default function EditarReferencia() {
           </div>
         )}
 
+        {soloLectura && (
+          <p className="solo-lectura-nota">
+            Estás viendo esta referencia en modo solo lectura. <a href={`/referencias/${id}`}>Ir a editar</a>
+          </p>
+        )}
+
         {error && <p className="error-text">{error}</p>}
 
         <form onSubmit={handleGuardar}>
+          <fieldset disabled={soloLectura} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
           <div className="card">
             <div className="form-section">
               <h3>Estado</h3>
@@ -279,9 +288,13 @@ export default function EditarReferencia() {
             </div>
           </div>
 
-          <button type="submit" className="boton-enviar-fijo" disabled={guardando}>
-            {guardando ? 'Guardando...' : 'Guardar cambios'}
-          </button>
+          </fieldset>
+
+          {!soloLectura && (
+            <button type="submit" className="boton-enviar-fijo" disabled={guardando}>
+              {guardando ? 'Guardando...' : 'Guardar cambios'}
+            </button>
+          )}
         </form>
       </div>
     </div>
