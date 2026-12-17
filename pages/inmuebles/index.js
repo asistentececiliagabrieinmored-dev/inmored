@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import menu from '../../styles/MenuInmuebles.module.css';
 import { codigoDrive } from '../../lib/codigoDrive';
+import { crearCarpetasHistoricos, enviarCarpetaAPapelera } from '../../lib/driveCliente';
 
 const SECCIONES = [
   { nombre: 'Requerimientos', href: '/requerimientos', icono: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.5-4.5' },
@@ -50,6 +51,7 @@ export default function Inmuebles() {
   const [puedeEliminar, setPuedeEliminar] = useState(false);
   const [eliminandoId, setEliminandoId] = useState(null);
   const [usuariosPorId, setUsuariosPorId] = useState({});
+  const [avanceDrive, setAvanceDrive] = useState(null); // { creadas, pendientes, terminado }
   const [sesionLista, setSesionLista] = useState(false);
 
   const [tiposInmueble, setTiposInmueble] = useState([]);
@@ -116,7 +118,7 @@ export default function Inmuebles() {
         .from('inmuebles')
         .select(
           `id, nombre, ubicacion, precio_venta, moneda_precio, estado, zona_id, tipo_inmueble_id,
-           solicitud_id, carpeta_drive_url, creado_por_usuario_id, creado_en, captador:usuarios(nombre)`
+           solicitud_id, carpeta_drive_id, carpeta_drive_url, creado_por_usuario_id, creado_en, captador:usuarios(nombre)`
         )
         .order('fecha_creacion', { ascending: false });
 
@@ -133,6 +135,34 @@ export default function Inmuebles() {
 
     cargarInmuebles();
   }, [sesionLista, filtroTipoInmuebleId, filtroTipoTransaccionId, filtroCaptadorId, filtroFechaDesde, filtroFechaHasta]);
+
+  // Al entrar el gerente, se crean solas (de a poco) las carpetas de Drive de
+  // los históricos que todavía no tienen. Una vez por pestaña.
+  useEffect(() => {
+    if (!sesionLista || rolNombre !== 'gerente_operaciones') return;
+    if (sessionStorage.getItem('carpetasHistoricos') === 'hecho') return;
+    sessionStorage.setItem('carpetasHistoricos', 'hecho');
+    let cancelado = false;
+    (async () => {
+      const inicio = await crearCarpetasHistoricos({ soloContar: true });
+      if (!inicio.pendientes) return;
+      let creadas = 0;
+      const fallidos = [];
+      setAvanceDrive({ creadas, pendientes: inicio.pendientes, terminado: false });
+      for (let vuelta = 0; vuelta < 300 && !cancelado; vuelta++) {
+        const r = await crearCarpetasHistoricos({ excluir: fallidos });
+        if (r.error) break;
+        creadas += r.creados.length;
+        fallidos.push(...r.errores.map((e) => e.id));
+        setAvanceDrive({ creadas, pendientes: r.pendientes, terminado: false });
+        if (!r.creados.length && !r.errores.length) break;
+      }
+      if (!cancelado) setAvanceDrive((a) => ({ ...a, terminado: true }));
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [sesionLista, rolNombre]);
 
   // Búsqueda rápida por nombre o ubicación (sobre lo que ya está cargado).
   const textoBusqueda = normalizar(busqueda.trim());
@@ -151,16 +181,28 @@ export default function Inmuebles() {
   async function handleEliminar(inmueble) {
     const nombre = inmueble.nombre || 'este inmueble';
     const ok = window.confirm(
-      `¿Eliminar "${nombre}"?\n\nSe borran también sus fotos, artes, copys, coincidencias y, si está vendido o alquilado, su cierre y comisión. No se puede deshacer.`
+      `¿Eliminar "${nombre}"?\n\nSe borran también sus fotos, artes, copys, coincidencias y, si está vendido o alquilado, su cierre y comisión. No se puede deshacer.${
+        !inmueble.solicitud_id && inmueble.carpeta_drive_id
+          ? '\n\nSu carpeta de Google Drive va a la papelera de Drive (se puede recuperar durante 30 días).'
+          : ''
+      }`
     );
     if (!ok) return;
     setEliminandoId(inmueble.id);
     const { error } = await supabase.rpc('eliminar_inmueble', { p_inmueble_id: inmueble.id });
-    setEliminandoId(null);
     if (error) {
+      setEliminandoId(null);
       window.alert(`No se pudo eliminar: ${error.message}`);
       return;
     }
+    // Histórico: su carpeta de Drive va a la papelera de Drive.
+    if (!inmueble.solicitud_id && inmueble.carpeta_drive_id) {
+      const drive = await enviarCarpetaAPapelera(inmueble.carpeta_drive_id);
+      if (drive.error) {
+        window.alert(`El inmueble se eliminó, pero su carpeta de Drive no se pudo mandar a la papelera (${drive.error}). Bórrala a mano: ${codigoDrive(inmueble)}.`);
+      }
+    }
+    setEliminandoId(null);
     setInmuebles((prev) => prev.filter((i) => i.id !== inmueble.id));
   }
 
@@ -290,6 +332,16 @@ export default function Inmuebles() {
           </div>
         </div>
 
+        {avanceDrive && (
+          <p className="solo-lectura-nota">
+            {avanceDrive.terminado
+              ? `Carpetas de Drive de históricos creadas: ${avanceDrive.creadas}.${
+                  avanceDrive.pendientes ? ` ${avanceDrive.pendientes} no se pudieron crear (reintentar desde Aprobaciones).` : ''
+                } Recarga la página para ver los códigos.`
+              : `Creando carpetas de Drive de los históricos... ${avanceDrive.creadas} listas, faltan ${avanceDrive.pendientes}. No cierres esta página.`}
+          </p>
+        )}
+
         {cargando && <p>Cargando...</p>}
 
         {!cargando && inmuebles.length > 0 && inmueblesVisibles.length === 0 && (
@@ -335,6 +387,27 @@ export default function Inmuebles() {
                 <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
               </svg>
             </a>
+            <a
+              href={`/inmuebles/${inmueble.id}?ver=1`}
+              title="Ver (sin editar)"
+              aria-label={`Ver ${inmueble.nombre || 'inmueble'}`}
+              style={{
+                position: 'absolute',
+                top: 10,
+                right: puedeEliminar ? 80 : 46,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 30,
+                height: 30,
+                color: '#666',
+              }}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </a>
             {puedeEliminar && (
               <button
                 type="button"
@@ -378,7 +451,7 @@ export default function Inmuebles() {
                 Drive: {codigoDrive(inmueble)}
               </a>
             )}
-            <p style={{ margin: '8px 0 2px', fontWeight: 700, fontSize: 16, color: '#06416A', paddingRight: puedeEliminar ? 76 : 40 }}>
+            <p style={{ margin: '8px 0 2px', fontWeight: 700, fontSize: 16, color: '#06416A', paddingRight: puedeEliminar ? 110 : 76 }}>
               {inmueble.nombre || 'Sin nombre registrado'}
             </p>
             <p style={{ margin: '0 0 4px', fontWeight: 500 }}>

@@ -56,6 +56,8 @@ Cada captación tiene su carpeta en el Drive de la cuenta de Google de InmoRed, 
 - OAuth con permiso `drive.file` (la app solo ve lo que ella creó; por eso crea "Captaciones" ella misma). El refresh token vive en `integracion_google_drive` (RLS sin políticas, solo service role). El gerente conecta desde Aprobaciones. La app NUNCA borra nada en Drive.
 - Variables en Vercel: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, opcional `GOOGLE_CUENTA_PERMITIDA` (email de la cuenta de InmoRed). Redirect URI: `https://inmored-dusky.vercel.app/api/google/callback`. La app de Google Cloud debe estar "En producción" (en "Prueba" el permiso vence a los 7 días).
 - SQL: `supabase/google_drive_carpetas.sql`.
+- Carga histórica (2026-12-17): todo histórico (sin solicitud) tiene carpeta `INM-{id}`, creada sola al guardarlo. Disponible / En proceso → árbol normal (`Venta / Casa`...); cualquier otro estado → `Captaciones / Históricos`. Sin botón "Crear carpeta" en históricos. Botón en Aprobaciones (gerente) para crear las que falten (`/api/drive/historicos`, de a 3 por llamada). El código CAP-/INM- se muestra en tarjetas y ficha (`lib/codigoDrive.js`).
+- Eliminar inmuebles (2026-12-17): solo usuarios con `usuarios.puede_eliminar_inmuebles` (Romano y Cecilia), vía RPC `eliminar_inmueble` (`supabase/inmuebles_eliminar_y_autor.sql`). Si es histórico, su carpeta va a la papelera de Drive (`/api/drive/papelera`, solo si ya nadie la usa); es lo único que la app "borra" en Drive. Las tarjetas muestran "Cargado por X el fecha" (`creado_por_usuario_id`, `creado_en`).
 
 ## Uso desde el celular (2026-12-13)
 

@@ -28,6 +28,8 @@ const BUCKET = 'documentos';
 export default function DetalleInmueble() {
   const router = useRouter();
   const { id } = router.query;
+  // /inmuebles/ID?ver=1 → solo lectura (ícono de ojo del listado).
+  const soloLectura = router.query.ver === '1';
   const { cargando: cargandoUsuario, sesion, usuario, rolNombre } = useUsuarioActual();
 
   const [inmueble, setInmueble] = useState(null);
@@ -207,9 +209,9 @@ export default function DetalleInmueble() {
       if (errorUpdate) throw errorUpdate;
 
       // Mueve la carpeta de Drive a donde corresponde según el nuevo estado.
-      // Un histórico que pasa a disponible sin carpeta: se le crea ahora.
+      // Un histórico sin carpeta: se le crea ahora.
       let aviso = '';
-      const crearCarpetaHistorico = !inmueble.solicitud_id && estadoNuevo === 'disponible';
+      const crearCarpetaHistorico = !inmueble.solicitud_id;
       if (inmueble.carpeta_drive_url || crearCarpetaHistorico) {
         const drive = await sincronizarCarpetaDrive({ inmuebleId: id });
         if (drive.error) aviso = ` Aviso: no se pudo mover la carpeta de Google Drive (${drive.error}).`;
@@ -333,6 +335,13 @@ export default function DetalleInmueble() {
         </p>
         <span className="badge">{inmueble.estado}</span>
 
+        {soloLectura && (
+          <p className="solo-lectura-nota" style={{ marginTop: 12 }}>
+            Estás viendo este inmueble en modo solo lectura.{' '}
+            <a href={`/inmuebles/${id}`}>Ir a editar</a>
+          </p>
+        )}
+
         {mensaje && (
           <div className="success-box" style={{ margin: '16px 0' }}>
             <p style={{ margin: 0 }}>{mensaje}</p>
@@ -370,6 +379,19 @@ export default function DetalleInmueble() {
               <b>Garajes:</b> {inmueble.garajes ?? '—'}
             </p>
             <p><b>Descripción:</b> {inmueble.descripcion || '—'}</p>
+            {soloLectura && (
+              <>
+                <p><b>Zona:</b> {zonas.find((z) => String(z.id) === String(inmueble.zona_id))?.nombre || '—'}</p>
+                <p><b>Ubicación:</b> {inmueble.ubicacion || '—'}</p>
+                <p>
+                  <b>Precio:</b>{' '}
+                  {inmueble.precio_venta
+                    ? `${inmueble.moneda_precio === 'bob' ? 'Bs' : '$us'} ${Number(inmueble.precio_venta).toLocaleString()}`
+                    : '—'}{' '}
+                  · <b>Comisión:</b> {inmueble.porcentaje_comision != null ? `${inmueble.porcentaje_comision} %` : '—'}
+                </p>
+              </>
+            )}
             <p>
               <b>Carpeta de Drive:</b>{' '}
               {inmueble.carpeta_drive_url ? (
@@ -380,9 +402,9 @@ export default function DetalleInmueble() {
                   </a>
                 </>
               ) : (
-                !inmueble.solicitud_id && <span style={{ color: '#888' }}>sin carpeta (se crea sola cuando el inmueble está disponible)</span>
+                !inmueble.solicitud_id && <span style={{ color: '#888' }}>sin carpeta todavía (se crea sola al cambiar el estado)</span>
               )}
-              {(inmueble.solicitud_id || inmueble.carpeta_drive_url) && (
+              {!soloLectura && (inmueble.solicitud_id || inmueble.carpeta_drive_url) && (
               <button
                 onClick={handleCarpetaDrive}
                 disabled={sincronizandoDrive}
@@ -404,7 +426,7 @@ export default function DetalleInmueble() {
         <ClientesQueBuscan key={id} inmuebleId={id} sesion={sesion} usuarioId={usuario?.id} />
 
         {/* ESTADO DE LA CAPTACIÓN (solo gerente) */}
-        {rolNombre === 'gerente_operaciones' && (
+        {!soloLectura && rolNombre === 'gerente_operaciones' && (
           <div className="card">
             <h3 style={{ color: '#06416A', marginTop: 0 }}>Estado de la captación</h3>
             <form onSubmit={handleGuardarEstado}>
@@ -450,6 +472,7 @@ export default function DetalleInmueble() {
         )}
 
         {/* ZONA, UBICACIÓN, PRECIO */}
+        {!soloLectura && (
         <div className="card">
           <h3 style={{ color: '#06416A', marginTop: 0 }}>Zona, ubicación y precio</h3>
           <form onSubmit={handleGuardarDatos}>
@@ -499,11 +522,13 @@ export default function DetalleInmueble() {
             </button>
           </form>
         </div>
+        )}
 
         {/* FOTOGRAFIAS */}
         <div className="card">
           <h3 style={{ color: '#06416A', marginTop: 0 }}>Fotografías</h3>
-          <p className="solo-lectura-nota">Sube las fotos reales del inmueble (las toma el asesor en la visita).</p>
+          {!soloLectura && <p className="solo-lectura-nota">Sube las fotos reales del inmueble (las toma el asesor en la visita).</p>}
+          {soloLectura && fotos.length === 0 && <p className="solo-lectura-nota">Sin fotos cargadas.</p>}
 
           <div className="galeria">
             {fotos.map((f) => (
@@ -511,6 +536,7 @@ export default function DetalleInmueble() {
             ))}
           </div>
 
+          {!soloLectura && (
           <div className="file-field">
             <input
               type="file"
@@ -520,6 +546,7 @@ export default function DetalleInmueble() {
             />
             {subiendoFoto && <p style={{ fontSize: 12 }}>Subiendo...</p>}
           </div>
+          )}
         </div>
 
         {/* ARTES */}
@@ -540,6 +567,8 @@ export default function DetalleInmueble() {
             ))}
           </div>
 
+          {soloLectura && artes.length === 0 && <p className="solo-lectura-nota">Sin artes cargados.</p>}
+          {!soloLectura && (
           <div className="form-row">
             <div>
               <label>Tipo de arte</label>
@@ -558,6 +587,7 @@ export default function DetalleInmueble() {
               {subiendoArte && <p style={{ fontSize: 12 }}>Subiendo...</p>}
             </div>
           </div>
+          )}
         </div>
 
         {/* COPY */}
@@ -571,6 +601,8 @@ export default function DetalleInmueble() {
             </div>
           )}
 
+          {soloLectura && copys.length === 0 && <p className="solo-lectura-nota">Sin copy cargado.</p>}
+          {!soloLectura && (
           <form onSubmit={handleGuardarCopy}>
             <label>Nuevo copy</label>
             <textarea
@@ -582,6 +614,7 @@ export default function DetalleInmueble() {
               {guardandoCopy ? 'Guardando...' : 'Guardar copy'}
             </button>
           </form>
+          )}
         </div>
       </div>
     </div>

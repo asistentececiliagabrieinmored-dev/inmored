@@ -242,11 +242,10 @@ export default function CargaHistorica() {
         if (errorComision) throw errorComision;
       }
 
-      // Disponible → se crea su carpeta en Google Drive automáticamente.
-      // Si Drive falla, el inmueble igual queda guardado.
-      if (guardado.estado === 'disponible') {
-        setCarpetaDrive(await sincronizarCarpetaDrive({ inmuebleId: inmueble.id }));
-      }
+      // Se crea su carpeta en Google Drive automáticamente (los que no están
+      // a la venta van a Captaciones / Históricos). Si Drive falla, el
+      // inmueble igual queda guardado.
+      setCarpetaDrive(await sincronizarCarpetaDrive({ inmuebleId: inmueble.id }));
 
       setNuevoInmuebleId(inmueble.id);
       setEstadoGuardado(guardado.estado);

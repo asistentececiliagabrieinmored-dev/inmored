@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
-import { estadoConexionDrive, iniciarConexionDrive } from '../../lib/driveCliente';
+import { crearCarpetasHistoricos, estadoConexionDrive, iniciarConexionDrive } from '../../lib/driveCliente';
 
 const MENSAJES_DRIVE = {
   conectado: 'Google Drive quedó conectado. Las captaciones nuevas ya crean su carpeta automáticamente.',
@@ -27,11 +27,36 @@ export default function Aprobaciones() {
   const [filtro, setFiltro] = useState('pendiente');
   const [drive, setDrive] = useState(null);
   const [conectandoDrive, setConectandoDrive] = useState(false);
+  const [historicosPendientes, setHistoricosPendientes] = useState(null);
+  const [creandoHistoricos, setCreandoHistoricos] = useState(false);
+  const [avanceHistoricos, setAvanceHistoricos] = useState(null); // { creados, errores }
 
   useEffect(() => {
     if (cargandoUsuario || !sesion || rolNombre !== 'gerente_operaciones') return;
     estadoConexionDrive().then(setDrive);
+    crearCarpetasHistoricos({ soloContar: true }).then((r) => setHistoricosPendientes(r.pendientes ?? null));
   }, [cargandoUsuario, sesion, rolNombre]);
+
+  // Crea las carpetas de los históricos que no tienen, de a poco, hasta terminar.
+  async function handleCrearCarpetasHistoricos() {
+    setCreandoHistoricos(true);
+    let creados = 0;
+    const errores = [];
+    setAvanceHistoricos({ creados, errores });
+    for (let vuelta = 0; vuelta < 300; vuelta++) {
+      const r = await crearCarpetasHistoricos({ excluir: errores.map((e) => e.id) });
+      if (r.error) {
+        errores.push({ id: 0, nombre: 'General', error: r.error });
+        break;
+      }
+      creados += r.creados.length;
+      errores.push(...r.errores);
+      setAvanceHistoricos({ creados, errores: [...errores] });
+      setHistoricosPendientes(r.pendientes);
+      if (!r.creados.length && !r.errores.length) break;
+    }
+    setCreandoHistoricos(false);
+  }
 
   async function handleConectarDrive() {
     setConectandoDrive(true);
@@ -167,6 +192,33 @@ export default function Aprobaciones() {
             >
               {conectandoDrive ? 'Abriendo Google...' : drive.conectado ? 'Reconectar' : 'Conectar Google Drive'}
             </button>
+            {drive.conectado && (historicosPendientes > 0 || avanceHistoricos) && (
+              <div style={{ flexBasis: '100%' }}>
+                {historicosPendientes > 0 && (
+                  <button
+                    onClick={handleCrearCarpetasHistoricos}
+                    disabled={creandoHistoricos}
+                    className="btn-secondary"
+                    style={{ width: 'auto' }}
+                  >
+                    {creandoHistoricos
+                      ? `Creando carpetas... faltan ${historicosPendientes}`
+                      : `Crear carpetas de históricos (${historicosPendientes} sin carpeta)`}
+                  </button>
+                )}
+                {avanceHistoricos && (
+                  <p style={{ margin: '6px 0 0' }}>
+                    Carpetas creadas: {avanceHistoricos.creados}.
+                    {!creandoHistoricos && historicosPendientes === 0 && ' Todos los históricos ya tienen carpeta.'}
+                  </p>
+                )}
+                {avanceHistoricos?.errores.map((e) => (
+                  <p key={`${e.id}-${e.error}`} className="error-text" style={{ margin: '4px 0 0' }}>
+                    {e.nombre || `Inmueble #${e.id}`}: {e.error}
+                  </p>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
