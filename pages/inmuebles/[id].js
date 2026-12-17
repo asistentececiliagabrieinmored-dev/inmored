@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
 import { sincronizarCarpetaDrive } from '../../lib/driveCliente';
+import { codigoDrive } from '../../lib/codigoDrive';
 import { comprimirImagen } from '../../lib/comprimirImagen';
 import { ClientesQueBuscan } from '../../components/Coincidencias';
 
@@ -78,7 +79,7 @@ export default function DetalleInmueble() {
     const { data: inm } = await supabase
       .from('inmuebles')
       .select(
-        `id, nombre, ubicacion, latitud, longitud, precio_venta, porcentaje_comision, estado,
+        `id, solicitud_id, nombre, ubicacion, latitud, longitud, precio_venta, porcentaje_comision, estado,
          zona_id, dimensiones, dormitorios, banos, garajes, descripcion,
          moneda_precio, tipo_cambio_oficial, tipo_cambio_preferencial, exclusiva,
          superficie_terreno_m2, superficie_construida_m2, tiene_expensas, expensas_monto, expensas_moneda,
@@ -206,8 +207,10 @@ export default function DetalleInmueble() {
       if (errorUpdate) throw errorUpdate;
 
       // Mueve la carpeta de Drive a donde corresponde según el nuevo estado.
+      // Un histórico que pasa a disponible sin carpeta: se le crea ahora.
       let aviso = '';
-      if (inmueble.carpeta_drive_url) {
+      const crearCarpetaHistorico = !inmueble.solicitud_id && estadoNuevo === 'disponible';
+      if (inmueble.carpeta_drive_url || crearCarpetaHistorico) {
         const drive = await sincronizarCarpetaDrive({ inmuebleId: id });
         if (drive.error) aviso = ` Aviso: no se pudo mover la carpeta de Google Drive (${drive.error}).`;
       }
@@ -369,11 +372,17 @@ export default function DetalleInmueble() {
             <p><b>Descripción:</b> {inmueble.descripcion || '—'}</p>
             <p>
               <b>Carpeta de Drive:</b>{' '}
-              {inmueble.carpeta_drive_url && (
-                <a href={inmueble.carpeta_drive_url} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>
-                  Abrir carpeta
-                </a>
+              {inmueble.carpeta_drive_url ? (
+                <>
+                  <b style={{ marginRight: 8 }}>{codigoDrive(inmueble)}</b>
+                  <a href={inmueble.carpeta_drive_url} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>
+                    Abrir carpeta
+                  </a>
+                </>
+              ) : (
+                !inmueble.solicitud_id && <span style={{ color: '#888' }}>sin carpeta (se crea sola cuando el inmueble está disponible)</span>
               )}
+              {(inmueble.solicitud_id || inmueble.carpeta_drive_url) && (
               <button
                 onClick={handleCarpetaDrive}
                 disabled={sincronizandoDrive}
@@ -386,6 +395,7 @@ export default function DetalleInmueble() {
                   ? 'Actualizar nombre y ubicación'
                   : 'Crear carpeta en Drive'}
               </button>
+              )}
             </p>
           </div>
         </div>

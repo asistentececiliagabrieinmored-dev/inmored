@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import menu from '../../styles/MenuInmuebles.module.css';
+import { codigoDrive } from '../../lib/codigoDrive';
 
 const SECCIONES = [
   { nombre: 'Requerimientos', href: '/requerimientos', icono: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.5-4.5' },
@@ -46,6 +47,9 @@ export default function Inmuebles() {
   const [cargando, setCargando] = useState(true);
   const [usuarioEmail, setUsuarioEmail] = useState('');
   const [rolNombre, setRolNombre] = useState(null);
+  const [puedeEliminar, setPuedeEliminar] = useState(false);
+  const [eliminandoId, setEliminandoId] = useState(null);
+  const [usuariosPorId, setUsuariosPorId] = useState({});
   const [sesionLista, setSesionLista] = useState(false);
 
   const [tiposInmueble, setTiposInmueble] = useState([]);
@@ -77,23 +81,25 @@ export default function Inmuebles() {
 
       const { data: usuarioFila } = await supabase
         .from('usuarios')
-        .select('rol:roles(nombre)')
+        .select('puede_eliminar_inmuebles, rol:roles(nombre)')
         .eq('email', sessionData.session.user.email)
         .maybeSingle();
 
       if (usuarioFila && usuarioFila.rol) {
         setRolNombre(usuarioFila.rol.nombre);
       }
+      setPuedeEliminar(Boolean(usuarioFila?.puede_eliminar_inmuebles));
 
       const [{ data: tiposInm }, { data: tiposTrans }, { data: usuariosData }] = await Promise.all([
         supabase.from('tipos_inmueble').select('id, nombre').order('id'),
         supabase.from('tipos_transaccion').select('id, nombre').order('id'),
-        supabase.from('usuarios').select('id, nombre').eq('activo', true).order('nombre'),
+        supabase.from('usuarios').select('id, nombre, activo').order('nombre'),
       ]);
 
       setTiposInmueble(tiposInm || []);
       setTiposTransaccion(tiposTrans || []);
-      setCaptadores(usuariosData || []);
+      setCaptadores((usuariosData || []).filter((u) => u.activo));
+      setUsuariosPorId(Object.fromEntries((usuariosData || []).map((u) => [u.id, u.nombre])));
       setSesionLista(true);
     }
 
@@ -110,7 +116,7 @@ export default function Inmuebles() {
         .from('inmuebles')
         .select(
           `id, nombre, ubicacion, precio_venta, moneda_precio, estado, zona_id, tipo_inmueble_id,
-           captador:usuarios(nombre)`
+           solicitud_id, carpeta_drive_url, creado_por_usuario_id, creado_en, captador:usuarios(nombre)`
         )
         .order('fecha_creacion', { ascending: false });
 
@@ -140,6 +146,33 @@ export default function Inmuebles() {
     setFiltroCaptadorId('');
     setFiltroFechaDesde('');
     setFiltroFechaHasta('');
+  }
+
+  async function handleEliminar(inmueble) {
+    const nombre = inmueble.nombre || 'este inmueble';
+    const ok = window.confirm(
+      `¿Eliminar "${nombre}"?\n\nSe borran también sus fotos, artes, copys, coincidencias y, si está vendido o alquilado, su cierre y comisión. No se puede deshacer.`
+    );
+    if (!ok) return;
+    setEliminandoId(inmueble.id);
+    const { error } = await supabase.rpc('eliminar_inmueble', { p_inmueble_id: inmueble.id });
+    setEliminandoId(null);
+    if (error) {
+      window.alert(`No se pudo eliminar: ${error.message}`);
+      return;
+    }
+    setInmuebles((prev) => prev.filter((i) => i.id !== inmueble.id));
+  }
+
+  function leyendaAutor(inmueble) {
+    const autor = usuariosPorId[inmueble.creado_por_usuario_id];
+    const fecha = inmueble.creado_en
+      ? new Date(inmueble.creado_en).toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' })
+      : null;
+    if (autor && fecha) return `Cargado por ${autor} el ${fecha}`;
+    if (autor) return `Cargado por ${autor} (fecha no registrada)`;
+    if (fecha) return `Cargado el ${fecha}`;
+    return 'Carga anterior: sin registro de quién lo cargó';
   }
 
   async function handleLogout() {
@@ -302,8 +335,50 @@ export default function Inmuebles() {
                 <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
               </svg>
             </a>
+            {puedeEliminar && (
+              <button
+                type="button"
+                title="Eliminar inmueble"
+                aria-label={`Eliminar ${inmueble.nombre || 'inmueble'}`}
+                onClick={() => handleEliminar(inmueble)}
+                disabled={eliminandoId === inmueble.id}
+                style={{
+                  position: 'absolute',
+                  top: 10,
+                  right: 46,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 30,
+                  height: 30,
+                  padding: 0,
+                  margin: 0,
+                  background: 'none',
+                  border: 'none',
+                  color: '#b3261e',
+                  cursor: 'pointer',
+                  opacity: eliminandoId === inmueble.id ? 0.4 : 1,
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                </svg>
+              </button>
+            )}
             <span className="badge">{inmueble.estado}</span>
-            <p style={{ margin: '8px 0 2px', fontWeight: 700, fontSize: 16, color: '#06416A', paddingRight: 40 }}>
+            {inmueble.carpeta_drive_url && (
+              <a
+                href={inmueble.carpeta_drive_url}
+                target="_blank"
+                rel="noreferrer"
+                title="Abrir su carpeta en Google Drive"
+                className="badge"
+                style={{ marginLeft: 6, background: '#e8f0f6', color: '#06416A', textDecoration: 'none' }}
+              >
+                Drive: {codigoDrive(inmueble)}
+              </a>
+            )}
+            <p style={{ margin: '8px 0 2px', fontWeight: 700, fontSize: 16, color: '#06416A', paddingRight: puedeEliminar ? 76 : 40 }}>
               {inmueble.nombre || 'Sin nombre registrado'}
             </p>
             <p style={{ margin: '0 0 4px', fontWeight: 500 }}>
@@ -316,6 +391,9 @@ export default function Inmuebles() {
             </p>
             <p style={{ margin: '4px 0 0', color: '#888', fontSize: 12 }}>
               Captador: {inmueble.captador?.nombre || '—'}
+            </p>
+            <p style={{ margin: '2px 0 0', color: '#888', fontSize: 12, fontStyle: 'italic' }}>
+              {leyendaAutor(inmueble)}
             </p>
           </div>
         ))}

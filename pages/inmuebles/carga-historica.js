@@ -3,6 +3,8 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
 import { comprimirImagen } from '../../lib/comprimirImagen';
+import { sincronizarCarpetaDrive } from '../../lib/driveCliente';
+import { codigoDrive } from '../../lib/codigoDrive';
 
 const BUCKET = 'documentos';
 const ESTADOS_COMERCIALIZABLES = ['disponible', 'en_proceso'];
@@ -86,6 +88,7 @@ export default function CargaHistorica() {
   const [exito, setExito] = useState(false);
   const [nuevoInmuebleId, setNuevoInmuebleId] = useState(null);
   const [estadoGuardado, setEstadoGuardado] = useState('');
+  const [carpetaDrive, setCarpetaDrive] = useState(null); // { url } o { error }
 
   // Artes / copy post-creación (solo si el inmueble queda comercializable)
   const [tipoArteNuevo, setTipoArteNuevo] = useState('resumen');
@@ -239,6 +242,12 @@ export default function CargaHistorica() {
         if (errorComision) throw errorComision;
       }
 
+      // Disponible → se crea su carpeta en Google Drive automáticamente.
+      // Si Drive falla, el inmueble igual queda guardado.
+      if (guardado.estado === 'disponible') {
+        setCarpetaDrive(await sincronizarCarpetaDrive({ inmuebleId: inmueble.id }));
+      }
+
       setNuevoInmuebleId(inmueble.id);
       setEstadoGuardado(guardado.estado);
       setExito(true);
@@ -291,6 +300,8 @@ export default function CargaHistorica() {
       if (errorInsert) throw errorInsert;
 
       setCopyGuardado(nuevoCopy);
+      // Actualiza el documento "1. Copy" de la carpeta de Drive con el texto nuevo.
+      if (carpetaDrive?.url) sincronizarCarpetaDrive({ inmuebleId: nuevoInmuebleId });
       setNuevoCopy('');
     } catch (err) {
       setError(err.message || 'Error al guardar el copy.');
@@ -359,6 +370,19 @@ export default function CargaHistorica() {
           <div className="success-box">
             <h2>Registro histórico guardado</h2>
             <p>El inmueble #{nuevoInmuebleId} quedó cargado en el sistema con su información histórica.</p>
+            {carpetaDrive?.url && (
+              <p>
+                Su carpeta en Google Drive es <b>{codigoDrive({ id: nuevoInmuebleId })}</b>.{' '}
+                <a href={carpetaDrive.url} target="_blank" rel="noreferrer">
+                  Abrir carpeta
+                </a>
+              </p>
+            )}
+            {carpetaDrive?.error && (
+              <p className="error-text">
+                No se pudo crear la carpeta en Google Drive ({carpetaDrive.error}). El inmueble sí quedó guardado.
+              </p>
+            )}
           </div>
 
           {esComercializable && (

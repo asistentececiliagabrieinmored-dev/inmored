@@ -117,6 +117,7 @@ export default function DetalleSolicitud() {
         solicitud_id: solicitud.id,
         propietario_id: solicitud.propietario_id,
         asesor_captador_id: solicitud.asesor.id,
+        creado_por_usuario_id: solicitud.asesor.id,
         tipo_inmueble_id: solicitud.tipo_inmueble_id,
         tipo_transaccion_id: solicitud.tipo_transaccion_id,
         dimensiones: solicitud.dimensiones,
