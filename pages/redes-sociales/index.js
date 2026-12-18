@@ -3,6 +3,8 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
 import EncabezadoRedes from '../../components/EncabezadoRedes';
+import VideoInmueble from '../../components/VideoInmueble';
+import { normalizarEnlaceVideo, faltaColumnaVideo, MENSAJE_FALTA_COLUMNA_VIDEO } from '../../lib/videoEnlace';
 import estilos from '../../styles/RedesSociales.module.css';
 
 // Material de marketing (artes y fotos para redes): bucket PÚBLICO.
@@ -54,8 +56,8 @@ export default function RedesSociales() {
     let query = supabase
       .from('material_redes')
       .select(
-        `id, nombre, moneda, precio, copy, disponible, cargado_por_usuario_id, fecha_creacion,
-         captacion_inmored, captador_nombre, captador_telefono,
+        // "*" y no la lista de columnas: así el listado no falla si video_url todavía no existe.
+        `*,
          tipo_inmueble:tipos_inmueble(nombre),
          tipo_transaccion:tipos_transaccion(nombre),
          zona:zonas(nombre),
@@ -94,6 +96,20 @@ export default function RedesSociales() {
             Number(b.disponible) - Number(a.disponible) || new Date(b.fecha_creacion) - new Date(a.fecha_creacion)
         )
     );
+  }
+
+  // Devuelve el mensaje de error, o null si se guardó.
+  async function handleGuardarVideo(material, url) {
+    // Si la seguridad (RLS) no permite editar, Supabase no da error: devuelve 0 filas.
+    const { data, error: errorUpdate } = await supabase
+      .from('material_redes')
+      .update({ video_url: url })
+      .eq('id', material.id)
+      .select('id');
+    if (errorUpdate) return faltaColumnaVideo(errorUpdate) ? MENSAJE_FALTA_COLUMNA_VIDEO : errorUpdate.message;
+    if (!data || data.length === 0) return 'No tenés permiso para editar este inmueble.';
+    setMateriales((prev) => prev.map((m) => (m.id === material.id ? { ...m, video_url: url } : m)));
+    return null;
   }
 
   function renderChips(opciones, valorActual, setValor, textoTodos) {
@@ -179,6 +195,7 @@ export default function RedesSociales() {
                 esGerente={esGerente}
                 puedeEditar={editaTodo || (usuario && usuario.id === m.cargado_por_usuario_id)}
                 onCambiarDisponible={handleCambiarDisponible}
+                onGuardarVideo={handleGuardarVideo}
               />
             ))}
         </div>
@@ -207,7 +224,7 @@ function ordenarImagenes(imagenes) {
   ];
 }
 
-function TarjetaMaterial({ material, esGerente, puedeEditar, onCambiarDisponible }) {
+function TarjetaMaterial({ material, esGerente, puedeEditar, onCambiarDisponible, onGuardarVideo }) {
   const imagenes = ordenarImagenes(material.imagenes || []);
   const [indice, setIndice] = useState(0);
   const [copiado, setCopiado] = useState(false);
@@ -391,6 +408,8 @@ function TarjetaMaterial({ material, esGerente, puedeEditar, onCambiarDisponible
         </div>
       )}
 
+      <VideoTarjeta material={material} puedeEditar={puedeEditar} onGuardarVideo={onGuardarVideo} />
+
       {esGerente && (
         <div className={estilos.gerenteFila}>
           <div className={estilos.gerenteTexto}>
@@ -411,5 +430,75 @@ function TarjetaMaterial({ material, esGerente, puedeEditar, onCambiarDisponible
         </div>
       )}
     </article>
+  );
+}
+
+// Video del inmueble: lo ven todos; quien puede editar también pega o cambia el enlace acá mismo.
+function VideoTarjeta({ material, puedeEditar, onGuardarVideo }) {
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+
+  if (!material.video_url && !puedeEditar) return null;
+
+  function abrirEdicion() {
+    setTexto(material.video_url || '');
+    setError('');
+    setEditando(true);
+  }
+
+  async function handleGuardar(e) {
+    e.preventDefault();
+    const enlace = normalizarEnlaceVideo(texto);
+    if (enlace.error) {
+      setError(enlace.error);
+      return;
+    }
+    setError('');
+    setGuardando(true);
+    const mensajeError = await onGuardarVideo(material, enlace.url);
+    setGuardando(false);
+    if (mensajeError) setError(mensajeError);
+    else setEditando(false);
+  }
+
+  return (
+    <div className={estilos.copyCaja}>
+      <div className={estilos.copyFila}>
+        <div className={estilos.copyEtiqueta}>Video</div>
+        {puedeEditar && !editando && (
+          <button type="button" className={estilos.btnChico} onClick={abrirEdicion}>
+            {material.video_url ? 'Cambiar' : 'Agregar video'}
+          </button>
+        )}
+      </div>
+
+      {editando ? (
+        <form className={estilos.videoForm} onSubmit={handleGuardar}>
+          <input
+            className={estilos.control}
+            type="text"
+            inputMode="url"
+            aria-label="Enlace del video"
+            placeholder="https://youtu.be/..."
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            autoFocus
+          />
+          {error && <p className={estilos.error}>{error}</p>}
+          <div className={estilos.videoAcciones}>
+            <button type="submit" className={estilos.btnChico} disabled={guardando}>
+              {guardando ? 'Guardando…' : 'Guardar'}
+            </button>
+            <button type="button" className={estilos.btnChico} onClick={() => setEditando(false)} disabled={guardando}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      ) : (
+        <VideoInmueble enlace={material.video_url} titulo={material.nombre} />
+      )}
+    </div>
   );
 }

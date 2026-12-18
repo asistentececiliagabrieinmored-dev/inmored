@@ -3,6 +3,8 @@ import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
 import estilos from '../styles/RedesSociales.module.css';
 import { comprimirImagen } from '../lib/comprimirImagen';
+import { normalizarEnlaceVideo, faltaColumnaVideo, MENSAJE_FALTA_COLUMNA_VIDEO } from '../lib/videoEnlace';
+import VideoInmueble from './VideoInmueble';
 
 // Material de marketing (artes y fotos para redes): bucket PÚBLICO.
 const BUCKET = 'documentos';
@@ -24,6 +26,8 @@ export default function FormularioMaterialRedes({ materialId }) {
   const [moneda, setMoneda] = useState('usd');
   const [precio, setPrecio] = useState('');
   const [copy, setCopy] = useState('');
+  const [video, setVideo] = useState('');
+  const [videoGuardado, setVideoGuardado] = useState(null);
   const [captacionInmored, setCaptacionInmored] = useState(true);
   const [captadorNombre, setCaptadorNombre] = useState('');
   const [captadorTelefono, setCaptadorTelefono] = useState('');
@@ -59,9 +63,8 @@ export default function FormularioMaterialRedes({ materialId }) {
     const { data, error: errorCarga } = await supabase
       .from('material_redes')
       .select(
-        `id, nombre, tipo_transaccion_id, tipo_inmueble_id, zona_id, moneda, precio, copy,
-         captacion_inmored, captador_nombre, captador_telefono,
-         imagenes:material_redes_imagenes(id, tipo, url, ruta_storage, orden)`
+        // "*" y no la lista de columnas: así no falla si video_url todavía no existe.
+        `*, imagenes:material_redes_imagenes(id, tipo, url, ruta_storage, orden)`
       )
       .eq('id', materialId)
       .maybeSingle();
@@ -79,6 +82,8 @@ export default function FormularioMaterialRedes({ materialId }) {
     setMoneda(data.moneda || 'usd');
     setPrecio(data.precio != null ? String(data.precio) : '');
     setCopy(data.copy || '');
+    setVideo(data.video_url || '');
+    setVideoGuardado(data.video_url || null);
     setCaptacionInmored(data.captacion_inmored !== false);
     setCaptadorNombre(data.captador_nombre || '');
     setCaptadorTelefono(data.captador_telefono || '');
@@ -164,6 +169,12 @@ export default function FormularioMaterialRedes({ materialId }) {
       return;
     }
 
+    const enlaceVideo = normalizarEnlaceVideo(video);
+    if (enlaceVideo.error) {
+      setError(enlaceVideo.error);
+      return;
+    }
+
     setGuardando(true);
     try {
       const datos = {
@@ -178,6 +189,8 @@ export default function FormularioMaterialRedes({ materialId }) {
         captador_nombre: captadorNombre.trim(),
         captador_telefono: captadorTelefono.trim(),
       };
+      // Solo si cambió: el resto se puede guardar aunque falte la columna video_url.
+      if (enlaceVideo.url !== videoGuardado) datos.video_url = enlaceVideo.url;
 
       let id = materialId;
       if (esEdicion) {
@@ -216,7 +229,7 @@ export default function FormularioMaterialRedes({ materialId }) {
 
       router.push('/redes-sociales');
     } catch (err) {
-      setError(err.message || 'Error al guardar.');
+      setError(faltaColumnaVideo(err) ? MENSAJE_FALTA_COLUMNA_VIDEO : err.message || 'Error al guardar.');
       setGuardando(false);
     }
   }
@@ -402,6 +415,25 @@ export default function FormularioMaterialRedes({ materialId }) {
             placeholder="Texto para la publicación en redes…"
           />
         </label>
+      </section>
+
+      <section className={estilos.seccion}>
+        <label className={estilos.campo}>
+          <span className={estilos.seccionTitulo}>Video (enlace)</span>
+          <input
+            className={estilos.control}
+            type="text"
+            inputMode="url"
+            placeholder="https://youtu.be/..."
+            value={video}
+            onChange={(e) => setVideo(e.target.value)}
+          />
+        </label>
+        <p className={estilos.ayuda}>
+          Subí el video a YouTube como «No listado» y pegá acá el enlace. También sirve un enlace de Drive, TikTok,
+          Instagram o Facebook.
+        </p>
+        <VideoInmueble enlace={normalizarEnlaceVideo(video).url} titulo={nombre} />
       </section>
 
       {error && <p className={estilos.error}>{error}</p>}
