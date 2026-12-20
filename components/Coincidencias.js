@@ -7,6 +7,13 @@
 // puede usar IA) lo hace /api/coincidencias/calcular en el servidor.
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import {
+  enlaceWhatsApp,
+  mensajeOferta,
+  mensajeSeguimiento,
+  necesitaSeguimiento,
+  normalizarTelefono,
+} from '../lib/whatsapp';
 
 const TIPO_CAMBIO_DEFECTO = 11.9;
 
@@ -84,6 +91,79 @@ export function Etiqueta({ c, etiquetaNueva }) {
   );
 }
 
+// Botón "Ofrecer por WhatsApp": abre el chat con el texto listo. Como la app
+// no puede saber si el mensaje salió, pregunta antes de marcarlo.
+export function BotonWhatsApp({ c, requerimiento, tipoCambio, onEnviado, guardando }) {
+  const [porConfirmar, setPorConfirmar] = useState(false);
+  if (c.estado === 'no_le_sirve' || !requerimiento) return null;
+
+  const estiloBoton = {
+    display: 'block',
+    width: '100%',
+    boxSizing: 'border-box',
+    textAlign: 'center',
+    marginTop: 8,
+    fontSize: 13,
+    padding: '9px 6px',
+  };
+
+  if (!normalizarTelefono(requerimiento.cliente_telefono)) {
+    return (
+      <a href={`/requerimientos/${requerimiento.id}#telefono`} className="btn-secondary" style={estiloBoton}>
+        {requerimiento.cliente_telefono ? 'Corregir teléfono del cliente' : 'Agregar teléfono para ofrecer por WhatsApp'}
+      </a>
+    );
+  }
+
+  if (porConfirmar) {
+    return (
+      <div style={{ marginTop: 8, padding: 10, borderRadius: 8, background: '#e1f1e6' }}>
+        <p style={{ margin: '0 0 8px', fontSize: 13, color: '#1c6434', fontWeight: 600 }}>¿Enviaste el mensaje?</p>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            type="button"
+            disabled={guardando}
+            style={{ flex: 1, fontSize: 13, padding: '8px 6px', minHeight: 0 }}
+            onClick={async () => {
+              if (await onEnviado(c)) setPorConfirmar(false);
+            }}
+          >
+            Sí, lo envié
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={guardando}
+            style={{ flex: 1, fontSize: 13, padding: '8px 6px', minHeight: 0 }}
+            onClick={() => setPorConfirmar(false)}
+          >
+            No
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const seguimiento = necesitaSeguimiento(c);
+  const p = c.inmueble || c.referencia;
+  const precio = c.inmueble
+    ? montoConEquivalente(p.precio_venta, p.moneda_precio || 'usd', tipoCambio)
+    : montoConEquivalente(p.precio, p.moneda, tipoCambio);
+  const mensaje = seguimiento ? mensajeSeguimiento(c) : mensajeOferta(c, precio);
+  return (
+    <a
+      href={enlaceWhatsApp(requerimiento.cliente_telefono, mensaje)}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => setPorConfirmar(true)}
+      className="btn-secondary"
+      style={{ ...estiloBoton, background: '#1c6434', borderColor: '#1c6434', color: 'white' }}
+    >
+      {seguimiento ? 'Dar seguimiento por WhatsApp' : c.estado === 'nueva' ? 'Ofrecer por WhatsApp' : 'Volver a escribir por WhatsApp'}
+    </a>
+  );
+}
+
 function BotonesEstado({ c, textos, onCambiar, guardando }) {
   const opciones = [
     { estado: 'ofrecido', texto: textos.ofrecido },
@@ -140,6 +220,21 @@ export async function marcarEstado(c, estado, usuarioId) {
     })
     .eq('id', c.id);
   return !error;
+}
+
+// Guarda el envío por WhatsApp. Una coincidencia nueva pasa a "Ofrecido"; las
+// demás conservan su estado y solo se reinicia el plazo de seguimiento.
+// Devuelve los campos guardados, o null si falló.
+export async function registrarEnvio(c, usuarioId) {
+  const ahora = new Date().toISOString();
+  const cambios = { fecha_ultimo_envio: ahora, canal_ultimo_envio: 'whatsapp' };
+  if (c.estado === 'nueva') {
+    cambios.estado = 'ofrecido';
+    cambios.fecha_estado = ahora;
+    cambios.usuario_estado_id = usuarioId || null;
+  }
+  const { error } = await supabase.from('coincidencias').update(cambios).eq('id', c.id);
+  return error ? null : cambios;
 }
 
 export async function recalcularCoincidencias(sesion, cuerpo) {
@@ -207,7 +302,16 @@ function useListaCoincidencias({ cargar, recalcular, usuarioId }) {
     setGuardandoId(null);
   }
 
-  return { lista, tipoCambio, cargando, actualizando, guardandoId, cambiarEstado };
+  async function marcarEnviado(c) {
+    setGuardandoId(c.id);
+    const cambios = await registrarEnvio(c, usuarioId);
+    if (cambios) setLista((prev) => ordenar(prev.map((x) => (x.id === c.id ? { ...x, ...cambios } : x))));
+    else window.alert('No se pudo guardar. Probá de nuevo.');
+    setGuardandoId(null);
+    return Boolean(cambios);
+  }
+
+  return { lista, tipoCambio, cargando, actualizando, guardandoId, cambiarEstado, marcarEnviado };
 }
 
 const estiloTitulo = { margin: 0, fontWeight: 700, fontSize: 15, color: '#06416A' };
@@ -233,15 +337,16 @@ function Cabecera({ titulo, cantidad, actualizando }) {
 
 // Ficha del inmueble: qué requerimientos (clientes) le aplican.
 export function ClientesQueBuscan({ inmuebleId, sesion, usuarioId }) {
-  const { lista, tipoCambio, cargando, actualizando, guardandoId, cambiarEstado } = useListaCoincidencias({
+  const { lista, tipoCambio, cargando, actualizando, guardandoId, cambiarEstado, marcarEnviado } = useListaCoincidencias({
     usuarioId,
     cargar: async () => {
       const { data } = await supabase
         .from('coincidencias')
         .select(
-          `id, estado, precio_arriba, fecha_estado,
+          `id, estado, precio_arriba, fecha_estado, fecha_ultimo_envio,
            requerimiento:requerimientos(id, nombre_requerimiento, presupuesto_min, presupuesto_max, moneda,
-             dormitorios_min, estado, asesor:usuarios(nombre))`
+             dormitorios_min, estado, cliente_telefono, asesor:usuarios(nombre)),
+           inmueble:inmuebles(id, precio_venta, moneda_precio, dormitorios, banos, tipo:tipos_inmueble(nombre), transaccion:tipos_transaccion(nombre), zona:zonas(nombre))`
         )
         .eq('inmueble_id', inmuebleId)
         .eq('vigente', true);
@@ -279,6 +384,13 @@ export function ClientesQueBuscan({ inmuebleId, sesion, usuarioId }) {
                 .join(' · ')}
               {` · Asesor: ${r.asesor?.nombre || '—'}`}
             </p>
+            <BotonWhatsApp
+              c={c}
+              requerimiento={r}
+              tipoCambio={tipoCambio}
+              onEnviado={marcarEnviado}
+              guardando={guardandoId === c.id}
+            />
             <BotonesEstado
               c={c}
               textos={{ ofrecido: 'Marcar ofrecido', descartar: 'Descartar' }}
@@ -294,16 +406,17 @@ export function ClientesQueBuscan({ inmuebleId, sesion, usuarioId }) {
 
 // Requerimiento: qué inmuebles (propios y referencias externas) ofrecerle.
 export function InmueblesParaOfrecer({ requerimientoId, sesion, usuarioId, recalcularAlAbrir }) {
-  const { lista, tipoCambio, cargando, actualizando, guardandoId, cambiarEstado } = useListaCoincidencias({
+  const { lista, tipoCambio, cargando, actualizando, guardandoId, cambiarEstado, marcarEnviado } = useListaCoincidencias({
     usuarioId,
     cargar: async () => {
       const { data } = await supabase
         .from('coincidencias')
         .select(
-          `id, estado, precio_arriba, fecha_estado,
-           inmueble:inmuebles(id, nombre, ubicacion, precio_venta, moneda_precio, dormitorios, banos, captador:usuarios(nombre, telefono)),
+          `id, estado, precio_arriba, fecha_estado, fecha_ultimo_envio,
+           inmueble:inmuebles(id, nombre, ubicacion, precio_venta, moneda_precio, dormitorios, banos, captador:usuarios(nombre, telefono), tipo:tipos_inmueble(nombre), transaccion:tipos_transaccion(nombre), zona:zonas(nombre)),
            referencia:referencias_externas(id, ubicacion, descripcion, precio, moneda, dormitorios,
-             contacto_nombre, contacto_telefono)`
+             contacto_nombre, contacto_telefono, tipo:tipos_inmueble(nombre), transaccion:tipos_transaccion(nombre), zona:zonas(nombre)),
+           requerimiento:requerimientos(id, cliente_telefono)`
         )
         .eq('requerimiento_id', requerimientoId)
         .eq('vigente', true);
@@ -327,6 +440,7 @@ export function InmueblesParaOfrecer({ requerimientoId, sesion, usuarioId, recal
           c={c}
           tipoCambio={tipoCambio}
           onCambiar={cambiarEstado}
+          onEnviado={marcarEnviado}
           guardando={guardandoId === c.id}
         />
       ))}
@@ -336,7 +450,7 @@ export function InmueblesParaOfrecer({ requerimientoId, sesion, usuarioId, recal
 
 // Tarjeta de un inmueble (propio o referencia) para ofrecer a un cliente.
 // La usan el requerimiento y la página Coincidencias.
-export function TarjetaInmuebleOfrecer({ c, tipoCambio, onCambiar, guardando, etiquetaNueva = 'Nuevo' }) {
+export function TarjetaInmuebleOfrecer({ c, tipoCambio, onCambiar, onEnviado, guardando, etiquetaNueva = 'Nuevo' }) {
         const i = c.inmueble;
         const r = c.referencia;
         const titulo = i
@@ -370,6 +484,13 @@ export function TarjetaInmuebleOfrecer({ c, tipoCambio, onCambiar, guardando, et
               {[precio || 'Precio no informado', ...ambientes].filter(Boolean).join(' · ')}
             </p>
             <p style={estiloDetalle}>{contacto}</p>
+            <BotonWhatsApp
+              c={c}
+              requerimiento={c.requerimiento}
+              tipoCambio={tipoCambio}
+              onEnviado={onEnviado}
+              guardando={guardando}
+            />
             <BotonesEstado
               c={c}
               textos={{ ofrecido: 'Ofrecido', descartar: 'No le sirve' }}

@@ -174,3 +174,11 @@ Este es un diseño conceptual — si en algún momento se pide avanzar con esto,
 - Antes de hacer `git push`, confirmá explícitamente que se está subiendo a `main` (no hay otras ramas en uso).
 - Si un cambio toca datos reales de producción en Supabase (no solo código), avisá explícitamente y esperá confirmación extra antes de ejecutar cualquier sentencia SQL destructiva.
 - El remoto de este repo está configurado con un Personal Access Token embebido en la URL (no usa el Credential Manager de Windows), para no interferir con otras cuentas de GitHub que Romano usa en esta misma computadora para otros proyectos. No cambies esta configuración sin avisar.
+
+## Ofertas por WhatsApp y seguimiento (2026-12-20)
+
+- Sin Chatwoot ni API de WhatsApp: `lib/whatsapp.js` arma un enlace wa.me con el mensaje escrito y lo envía la persona desde WhatsApp Business. La app nunca envía nada sola.
+- `requerimientos.cliente_telefono` se carga en el alta y la edición del requerimiento (no en el bot de Telegram). Sin teléfono válido, el botón lleva a cargarlo.
+- Al volver de WhatsApp la app pregunta "¿Enviaste el mensaje?"; con "Sí" guarda `fecha_ultimo_envio` y `canal_ultimo_envio`, y una coincidencia nueva pasa a "Ofrecido".
+- Seguimiento: "Ofrecido" con más de `DIAS_SEGUIMIENTO` (3) días desde el último contacto. Aviso en Inicio y filtro "Dar seguimiento" en Coincidencias (`?filtro=seguimiento`).
+- El mensaje usa tipo, operación, zona, ambientes y precio. No incluye dirección exacta, nombre interno ni contacto de otra inmobiliaria.

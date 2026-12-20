@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
 import { InmueblesParaOfrecer } from '../../components/Coincidencias';
+import { normalizarTelefono } from '../../lib/whatsapp';
 
 export default function EditarRequerimiento() {
   const router = useRouter();
@@ -15,6 +16,7 @@ export default function EditarRequerimiento() {
 
   const [nombreRequerimiento, setNombreRequerimiento] = useState('');
   const [estado, setEstado] = useState('activo');
+  const [clienteTelefono, setClienteTelefono] = useState('');
   const [tipoInmuebleId, setTipoInmuebleId] = useState('');
   const [tipoTransaccionId, setTipoTransaccionId] = useState('');
   const [zonasSeleccionadas, setZonasSeleccionadas] = useState([]);
@@ -41,6 +43,14 @@ export default function EditarRequerimiento() {
     cargarTodo();
   }, [id, cargandoUsuario, sesion]);
 
+  // "Agregar teléfono" en Coincidencias trae hasta acá con #telefono.
+  useEffect(() => {
+    if (cargando || window.location.hash !== '#telefono') return;
+    const campo = document.getElementById('telefono');
+    campo?.scrollIntoView({ block: 'center' });
+    campo?.focus({ preventScroll: true });
+  }, [cargando]);
+
   async function cargarTodo() {
     setCargando(true);
 
@@ -59,6 +69,7 @@ export default function EditarRequerimiento() {
 
     if (req) {
       setNombreRequerimiento(req.nombre_requerimiento || '');
+      setClienteTelefono(req.cliente_telefono || '');
       setEstado(req.estado || 'activo');
       setTipoInmuebleId(req.tipo_inmueble_id || '');
       setTipoTransaccionId(req.tipo_transaccion_id || '');
@@ -88,6 +99,12 @@ export default function EditarRequerimiento() {
       return;
     }
 
+    if (clienteTelefono.trim() && !normalizarTelefono(clienteTelefono)) {
+      setError('El teléfono del cliente no parece válido. Ej: 70012345, o +54... si es de otro país.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (zonasSeleccionadas.length === 0) {
       setError('Marcá al menos una zona (podés marcar varias).');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -101,6 +118,7 @@ export default function EditarRequerimiento() {
         .from('requerimientos')
         .update({
           nombre_requerimiento: nombreRequerimiento,
+          cliente_telefono: clienteTelefono.trim() || null,
           estado,
           tipo_inmueble_id: tipoInmuebleId || null,
           tipo_transaccion_id: tipoTransaccionId || null,
@@ -232,6 +250,18 @@ export default function EditarRequerimiento() {
                 onChange={(e) => setNombreRequerimiento(e.target.value)}
                 required
               />
+
+              <label htmlFor="telefono">WhatsApp del cliente (opcional)</label>
+              <input
+                id="telefono"
+                type="tel"
+                value={clienteTelefono}
+                onChange={(e) => setClienteTelefono(e.target.value)}
+                placeholder="Ej: 70012345"
+              />
+              <p className="solo-lectura-nota" style={{ marginTop: -8, marginBottom: 12 }}>
+                Se usa para el botón "Ofrecer por WhatsApp". Si es de otro país, con código: +54...
+              </p>
 
               <label>Estado</label>
               <select value={estado} onChange={(e) => setEstado(e.target.value)}>

@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
 import { useUsuarioActual } from '../lib/useUsuarioActual';
 import { Etiqueta } from '../components/Coincidencias';
+import { necesitaSeguimiento } from '../lib/whatsapp';
 
 // Página de Inicio: resumen del día (coincidencias nuevas, aprobaciones
 // pendientes, requerimientos activos, inmuebles disponibles), atajos para
@@ -64,13 +65,22 @@ export default function Inicio() {
       .order('fecha_deteccion', { ascending: false });
     if (mios) consultaCoincidencias = consultaCoincidencias.eq('requerimiento.asesor_id', usuario.id);
 
+    // Ofrecidas sin respuesta: se avisa a los DIAS_SEGUIMIENTO días.
+    let consultaOfrecidas = supabase
+      .from('coincidencias')
+      .select('id, estado, fecha_estado, fecha_ultimo_envio, requerimiento:requerimientos!inner(asesor_id, estado)')
+      .eq('vigente', true)
+      .eq('estado', 'ofrecido')
+      .eq('requerimiento.estado', 'activo');
+    if (mios) consultaOfrecidas = consultaOfrecidas.eq('requerimiento.asesor_id', usuario.id);
+
     let consultaRequerimientos = supabase
       .from('requerimientos')
       .select('id', { count: 'exact', head: true })
       .eq('estado', 'activo');
     if (mios) consultaRequerimientos = consultaRequerimientos.eq('asesor_id', usuario.id);
 
-    const [{ data: nuevas }, { count: requerimientosActivos }, { count: disponibles }, pendientes, misSolicitudes] = await Promise.all([
+    const [{ data: nuevas }, { count: requerimientosActivos }, { count: disponibles }, pendientes, misSolicitudes, { data: ofrecidas }] = await Promise.all([
       consultaCoincidencias,
       consultaRequerimientos,
       supabase.from('inmuebles').select('id', { count: 'exact', head: true }).eq('estado', 'disponible'),
@@ -88,12 +98,14 @@ export default function Inicio() {
             .eq('asesor_id', usuario.id)
             .in('estado', ['devuelto', 'pendiente'])
         : Promise.resolve({ data: [] }),
+      consultaOfrecidas,
     ]);
     const propias = misSolicitudes.data || [];
 
     const nuevasValidas = (nuevas || []).filter((c) => c.inmueble || c.referencia);
     setNumeros({
       nuevas: nuevasValidas.length,
+      seguimiento: (ofrecidas || []).filter((c) => necesitaSeguimiento(c)).length,
       requerimientos: requerimientosActivos || 0,
       disponibles: disponibles || 0,
       pendientes: pendientes.count || 0,
@@ -156,6 +168,12 @@ export default function Inicio() {
             texto="Coincidencias nuevas por ofrecer"
             href="/coincidencias"
             color="#1c6434"
+          />
+          <Tarjeta
+            numero={numeros.seguimiento}
+            texto="Ofertas para dar seguimiento"
+            href="/coincidencias?filtro=seguimiento"
+            color={numeros.seguimiento ? '#8a5300' : undefined}
           />
           {esGerente && (
             <Tarjeta

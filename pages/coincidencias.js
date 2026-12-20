@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
 import { useUsuarioActual } from '../lib/useUsuarioActual';
-import { TarjetaInmuebleOfrecer, cargarTipoCambio, marcarEstado, ordenar } from '../components/Coincidencias';
+import { TarjetaInmuebleOfrecer, cargarTipoCambio, marcarEstado, ordenar, registrarEnvio } from '../components/Coincidencias';
+import { necesitaSeguimiento } from '../lib/whatsapp';
 
 // Página "Coincidencias": todo lo que se puede ofrecer, agrupado por cliente
 // (requerimiento), con filtros por estado y por asesor.
 const FILTROS_ESTADO = [
   { valor: 'nueva', texto: 'Nuevas' },
+  { valor: 'seguimiento', texto: 'Dar seguimiento' },
   { valor: 'le_interesa', texto: 'Le interesa' },
   { valor: 'ofrecido', texto: 'Ofrecidas' },
   { valor: 'todas', texto: 'Todas' },
@@ -61,11 +63,11 @@ export default function Coincidencias() {
       supabase
         .from('coincidencias')
         .select(
-          `id, estado, precio_arriba, fecha_estado, fecha_deteccion,
-           requerimiento:requerimientos(id, nombre_requerimiento, asesor_id, estado, asesor:usuarios(nombre)),
-           inmueble:inmuebles(id, nombre, ubicacion, precio_venta, moneda_precio, dormitorios, banos, captador:usuarios(nombre, telefono)),
+          `id, estado, precio_arriba, fecha_estado, fecha_ultimo_envio, fecha_deteccion,
+           requerimiento:requerimientos(id, nombre_requerimiento, asesor_id, estado, cliente_telefono, asesor:usuarios(nombre)),
+           inmueble:inmuebles(id, nombre, ubicacion, precio_venta, moneda_precio, dormitorios, banos, captador:usuarios(nombre, telefono), tipo:tipos_inmueble(nombre), transaccion:tipos_transaccion(nombre), zona:zonas(nombre)),
            referencia:referencias_externas(id, ubicacion, descripcion, precio, moneda, dormitorios,
-             contacto_nombre, contacto_telefono)`
+             contacto_nombre, contacto_telefono, tipo:tipos_inmueble(nombre), transaccion:tipos_transaccion(nombre), zona:zonas(nombre))`
         )
         .eq('vigente', true),
       cargarTipoCambio(),
@@ -92,12 +94,29 @@ export default function Coincidencias() {
     setGuardandoId(null);
   }
 
+  async function marcarEnviado(c) {
+    setGuardandoId(c.id);
+    const cambios = await registrarEnvio(c, usuario?.id);
+    if (cambios) setLista((prev) => prev.map((x) => (x.id === c.id ? { ...x, ...cambios } : x)));
+    else window.alert('No se pudo guardar. Probá de nuevo.');
+    setGuardandoId(null);
+    return Boolean(cambios);
+  }
+
+  // Los avisos de Inicio llegan con ?filtro=seguimiento.
+  useEffect(() => {
+    if (FILTROS_ESTADO.some((f) => f.valor === router.query.filtro)) setFiltroEstado(router.query.filtro);
+  }, [router.query.filtro]);
+
+  const pasaFiltro = (c, filtro) =>
+    filtro === 'todas' || (filtro === 'seguimiento' ? necesitaSeguimiento(c) : c.estado === filtro);
+
   const delAsesor = useMemo(
     () => lista.filter((c) => !soloMios || c.requerimiento.asesor_id === usuario?.id),
     [lista, soloMios, usuario]
   );
-  const contarEstado = (estado) => delAsesor.filter((c) => c.estado === estado).length;
-  const visibles = delAsesor.filter((c) => filtroEstado === 'todas' || c.estado === filtroEstado);
+  const contarEstado = (estado) => delAsesor.filter((c) => pasaFiltro(c, estado)).length;
+  const visibles = delAsesor.filter((c) => pasaFiltro(c, filtroEstado));
 
   // Agrupa por requerimiento; primero los clientes con más coincidencias nuevas.
   const grupos = useMemo(() => {
@@ -151,6 +170,8 @@ export default function Coincidencias() {
             <p style={{ margin: 0, color: '#555' }}>
               {filtroEstado === 'nueva'
                 ? 'No hay coincidencias nuevas por ofrecer. Te avisamos apenas aparezca algo.'
+                : filtroEstado === 'seguimiento'
+                ? 'No hay clientes esperando seguimiento.'
                 : 'No hay coincidencias con este filtro.'}
             </p>
           </div>
@@ -174,6 +195,7 @@ export default function Coincidencias() {
                 c={c}
                 tipoCambio={tipoCambio}
                 onCambiar={cambiarEstado}
+                onEnviado={marcarEnviado}
                 guardando={guardandoId === c.id}
                 etiquetaNueva="Aplica"
               />

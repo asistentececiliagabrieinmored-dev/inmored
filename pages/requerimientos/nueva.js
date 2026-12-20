@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
 import { InmueblesParaOfrecer } from '../../components/Coincidencias';
+import { normalizarTelefono } from '../../lib/whatsapp';
 
 export default function NuevoRequerimiento() {
   const router = useRouter();
@@ -13,6 +14,7 @@ export default function NuevoRequerimiento() {
   const [zonas, setZonas] = useState([]);
 
   const [nombreRequerimiento, setNombreRequerimiento] = useState('');
+  const [clienteTelefono, setClienteTelefono] = useState('');
   const [tipoInmuebleId, setTipoInmuebleId] = useState('');
   const [tipoTransaccionId, setTipoTransaccionId] = useState('');
   const [zonasSeleccionadas, setZonasSeleccionadas] = useState([]);
@@ -55,6 +57,7 @@ export default function NuevoRequerimiento() {
 
   function handleNuevoRegistro() {
     setNombreRequerimiento('');
+    setClienteTelefono('');
     setTipoInmuebleId('');
     setTipoTransaccionId('');
     setZonasSeleccionadas([]);
@@ -77,6 +80,12 @@ export default function NuevoRequerimiento() {
       return;
     }
 
+    if (clienteTelefono.trim() && !normalizarTelefono(clienteTelefono)) {
+      setError('El teléfono del cliente no parece válido. Ej: 70012345, o +54... si es de otro país.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (zonasSeleccionadas.length === 0) {
       setError('Marcá al menos una zona (podés marcar varias).');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -90,6 +99,7 @@ export default function NuevoRequerimiento() {
         .insert({
           asesor_id: usuario.id,
           nombre_requerimiento: nombreRequerimiento,
+          cliente_telefono: clienteTelefono.trim() || null,
           tipo_inmueble_id: tipoInmuebleId || null,
           tipo_transaccion_id: tipoTransaccionId || null,
           ubicacion_referencia: ubicacionReferencia || null,
@@ -210,6 +220,18 @@ export default function NuevoRequerimiento() {
                 placeholder='Ej: "Cliente A - terreno Doble Vía"'
                 required
               />
+
+              <label htmlFor="telefono">WhatsApp del cliente (opcional)</label>
+              <input
+                id="telefono"
+                type="tel"
+                value={clienteTelefono}
+                onChange={(e) => setClienteTelefono(e.target.value)}
+                placeholder="Ej: 70012345"
+              />
+              <p className="solo-lectura-nota" style={{ marginTop: -8, marginBottom: 12 }}>
+                Se usa para el botón "Ofrecer por WhatsApp". Si es de otro país, con código: +54...
+              </p>
             </div>
 
             <div className="form-section">
