@@ -8,17 +8,37 @@ import estilos from '../styles/Catalogo.module.css';
 // Reglas: nada de la marca en pantalla, en el código que baja al navegador, en
 // las imágenes ni en el PDF. Los textos se limpian en lib/catalogoServidor.js.
 
+// La lista se recuerda un minuto en el servidor para no consultar la base en
+// cada visita; un inmueble que deja de estar disponible sale en ese plazo.
+const RECORDAR_MS = 60 * 1000;
+let recordado = { hasta: 0, inmuebles: [] };
+
+async function inmueblesRecordados() {
+  if (Date.now() >= recordado.hasta) {
+    recordado = { inmuebles: await inmueblesDelCatalogo(), hasta: Date.now() + RECORDAR_MS };
+  }
+  return recordado.inmuebles;
+}
+
+function mezclar(lista) {
+  const copia = [...lista];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia;
+}
+
 export async function getServerSideProps({ res }) {
+  // Sin memoria intermedia: cada carga trae los inmuebles en otro orden al azar.
+  // Se mezcla acá y no en el navegador para que no salten al abrir, y el orden
+  // queda fijo mientras el asesor filtra o navega en la misma visita.
+  res.setHeader('Cache-Control', 'no-store');
   try {
-    const inmuebles = await inmueblesDelCatalogo();
-    // Un minuto de memoria en la red de Vercel: soporta muchas visitas sin
-    // cargar la base, y un inmueble que deja de estar disponible sale enseguida.
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=60');
-    return { props: { inmuebles, fallo: false } };
+    return { props: { inmuebles: mezclar(await inmueblesRecordados()), fallo: false } };
   } catch (err) {
     console.error('Catálogo:', err?.code || '', err?.message);
     res.statusCode = 503;
-    res.setHeader('Cache-Control', 'no-store');
     return { props: { inmuebles: [], fallo: true } };
   }
 }
