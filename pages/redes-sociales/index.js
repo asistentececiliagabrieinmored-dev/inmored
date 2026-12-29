@@ -135,6 +135,12 @@ export default function RedesSociales() {
           )}
         </div>
 
+        <div className={estilos.enlacesCatalogo}>
+          <a href="/catalogo" target="_blank" rel="noopener" className={estilos.btnChico}>Ver catálogo público</a>
+          <a href="/redes-sociales/pdf-solicitados" className={estilos.btnChico}>PDF solicitados</a>
+          <a href="/redes-sociales/fotos-catalogo" className={estilos.btnChico}>Fotos del catálogo</a>
+        </div>
+
         <div className={estilos.filtros}>
           <div className={estilos.filtroGrupo}>
             <div className={estilos.filtroEtiqueta}>Transacción</div>

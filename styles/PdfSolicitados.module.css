@@ -1,0 +1,162 @@
+/* Reporte de PDF solicitados y carga de fotos del catálogo (páginas internas). */
+
+.filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 360px));
+  gap: 12px;
+}
+
+.columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.barra,
+.barra:hover {
+  display: block;
+  width: 100%;
+  padding: 7px 0;
+  background: none;
+  color: #17232e;
+  text-align: left;
+}
+
+.barra[aria-pressed='true'] .barraTexto {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.barraTexto {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.barraTexto b {
+  font-size: 17px;
+  color: #06416a;
+}
+
+.barraLargo {
+  display: block;
+  height: 12px;
+  min-width: 4px;
+  border-radius: 3px;
+  background: #06416a;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tabla th {
+  text-align: left;
+  font-size: 13px;
+  color: #4a5866;
+  padding: 0 10px 8px 0;
+  border-bottom: 2px solid #06416a;
+}
+
+.tabla td {
+  padding: 12px 10px 12px 0;
+  border-bottom: 1px solid #d3dce4;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.tabla td b {
+  display: block;
+}
+
+.tabla small {
+  font-size: 13px;
+  color: #4a5866;
+}
+
+.tabla a {
+  color: #06416a;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.filaBotones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.filaBotones .aparte {
+  margin-left: 0;
+}
+
+.nota {
+  margin: 0;
+  font-size: 14px;
+  color: #17232e;
+}
+
+.listo {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1c6434;
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.lista li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #d3dce4;
+}
+
+.lista li > :last-child {
+  flex: none;
+  max-width: 50%;
+  text-align: right;
+  font-weight: 700;
+  color: #4a5866;
+}
+
+@media (max-width: 860px) {
+  .columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .tabla thead {
+    display: none;
+  }
+
+  .tabla tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #d3dce4;
+  }
+
+  .tabla td {
+    padding: 0;
+    border: 0;
+  }
+
+  .tabla td:nth-child(2) {
+    text-align: right;
+  }
+}

@@ -1,17 +1,23 @@
 import Head from 'next/head';
+import dynamic from 'next/dynamic';
 import '../styles/globals.css';
-import NavegacionMovil from '../components/NavegacionMovil';
-import NavegacionEscritorio from '../components/NavegacionEscritorio';
+import { esRutaPublicaSinMarca } from '../lib/rutasPublicas';
 
-export default function App({ Component, pageProps }) {
+// Se cargan aparte para que las páginas públicas (catálogo) no descarguen el
+// menú interno de la app.
+const NavegacionMovil = dynamic(() => import('../components/NavegacionMovil'));
+const NavegacionEscritorio = dynamic(() => import('../components/NavegacionEscritorio'));
+
+export default function App({ Component, pageProps, router }) {
+  const conMenu = !esRutaPublicaSinMarca(router.pathname);
   return (
     <>
       <Head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       </Head>
-      <NavegacionEscritorio />
+      {conMenu && <NavegacionEscritorio />}
       <Component {...pageProps} />
-      <NavegacionMovil />
+      {conMenu && <NavegacionMovil />}
     </>
   );
 }

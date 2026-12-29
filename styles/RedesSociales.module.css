@@ -84,6 +84,19 @@
   margin-top: 4px;
 }
 
+/* Accesos al catálogo público y su reporte. */
+.enlacesCatalogo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.enlacesCatalogo a {
+  height: 40px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
 /* ---------- Filtros ---------- */
 
 .filtros {

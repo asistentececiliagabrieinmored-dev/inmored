@@ -190,3 +190,13 @@ Este es un diseño conceptual — si en algún momento se pide avanzar con esto,
 - Cada persona ve las suyas; `ve_todas_conversaciones()` = gerente de operaciones o `puede_eliminar_inmuebles` (Romano y Cecilia). Un WhatsApp no puede tener dos conversaciones abiertas.
 - Convertir: `/requerimientos/nueva?conversacion=ID` y `/inmuebles/nueva-solicitud?conversacion=ID` cargan nombre, WhatsApp y detalle. Un trigger en `coincidencias` anota en el historial lo que se ofrece y pasa la etapa a Ofrecido.
 - En la barra del celular, Conversaciones reemplaza a Requerimientos, que está en "Más".
+
+## Catálogo público (2026-12-29)
+
+- `/catalogo` es PÚBLICA, sin login, para asesores de otras inmobiliarias. No puede mencionar a InmoRed ni a su equipo en ningún lado: pantalla, título, ícono, código que baja al navegador, imágenes, PDF. Las rutas sin marca se listan en `lib/rutasPublicas.js` (`_app` no carga el menú y `_document` omite manifest e íconos). `lib/catalogo.js` y `lib/pdfCatalogo.js` llegan al visitante: no escribir la marca ahí.
+- Datos: lee en vivo `material_redes` (solo `disponible`) desde el servidor. `lib/catalogoServidor.js` elige campo por campo y limpia el copy (marca, captador, celulares, enlaces). Al pasar a No disponible sale en uno o dos minutos.
+- Imágenes: tipo `catalogo` en `material_redes_imagenes` (sin logo, orden 0 = resumen). Sin ninguna, el inmueble no se publica. Se cargan al editar el inmueble en Redes o por carpeta en `/redes-sociales/fotos-catalogo`.
+- PDF: se arma en el navegador (`jspdf`) recién después de anotar la solicitud en `solicitudes_pdf` (`pages/api/catalogo/solicitar-pdf.js`, ruta pública con límite por hora). Reporte interno: `/redes-sociales/pdf-solicitados`.
+- Avisos por correo a los usuarios con `avisos_catalogo` (Romano y Cecilia), desde una cuenta de Gmail conectada con permiso solo de envío (`lib/correoGoogle.js`, tabla `integracion_correo`), separada de la conexión de Drive. Usa el mismo proyecto de Google Cloud, con la Gmail API activada. Si el correo falla, el PDF sale igual.
+- SQL: `supabase/catalogo_publico.sql` (correr ANTES de publicar el código).
+- Pendiente: `inmuebles` y `material_redes` no están vinculadas; falta que un inmueble nuevo cree su ficha en Redes/catálogo y que venderlo o cerrarlo lo quite.

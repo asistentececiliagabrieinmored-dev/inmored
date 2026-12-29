@@ -187,6 +187,10 @@ export default function NavegacionMovil() {
                   <Icono nombre="redes" />
                   <span className={estilos.opcionTitulo}>Redes Sociales</span>
                 </a>
+                <a href="/redes-sociales/pdf-solicitados" className={estilos.opcion}>
+                  <Icono nombre="solicitud" />
+                  <span className={estilos.opcionTitulo}>PDF solicitados del catálogo</span>
+                </a>
                 <a href="/referencias" className={estilos.opcion}>
                   <Icono nombre="referencias" />
                   <span className={estilos.opcionTitulo}>Referencias externas</span>

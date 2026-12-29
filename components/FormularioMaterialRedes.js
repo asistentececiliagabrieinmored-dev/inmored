@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
 import estilos from '../styles/RedesSociales.module.css';
 import { comprimirImagen } from '../lib/comprimirImagen';
+import { nombreImagenCatalogo } from '../lib/catalogo';
 
 // Material de marketing (artes y fotos para redes): bucket PÚBLICO.
 const BUCKET = 'documentos';
@@ -32,6 +33,8 @@ export default function FormularioMaterialRedes({ materialId }) {
   // Los que tienen "archivo" son nuevos y se suben al guardar.
   const [artes, setArtes] = useState([]);
   const [fotos, setFotos] = useState([]);
+  // Imágenes sin logo que muestra la página pública /catalogo (la primera es el resumen).
+  const [catalogo, setCatalogo] = useState([]);
   const [quitadas, setQuitadas] = useState([]); // filas existentes a borrar al guardar
 
   const [cargando, setCargando] = useState(esEdicion);
@@ -87,6 +90,7 @@ export default function FormularioMaterialRedes({ materialId }) {
     const aItem = (img) => ({ clave: `db-${img.id}`, id: img.id, url: img.url, ruta_storage: img.ruta_storage });
     setArtes(imagenes.filter((i) => i.tipo === 'arte').map(aItem));
     setFotos(imagenes.filter((i) => i.tipo === 'foto').map(aItem));
+    setCatalogo(imagenes.filter((i) => i.tipo === 'catalogo').map(aItem));
     setCargando(false);
   }
 
@@ -128,7 +132,9 @@ export default function FormularioMaterialRedes({ materialId }) {
       const item = lista[orden];
       if (item.archivo) {
         const archivo = await comprimirImagen(item.archivo, tipo === 'arte' ? 'arte' : 'foto');
-        const ruta = `material-redes/${id}/${tipo}s/${Date.now()}-${orden}-${nombreArchivoSeguro(archivo.name)}`;
+        // Las del catálogo son públicas: su dirección no lleva el nombre original del archivo.
+        const nombreFinal = tipo === 'catalogo' ? nombreImagenCatalogo(archivo, orden) : nombreArchivoSeguro(archivo.name);
+        const ruta = `material-redes/${id}/${tipo}s/${Date.now()}-${orden}-${nombreFinal}`;
         const { error: errorUpload } = await supabase.storage.from(BUCKET).upload(ruta, archivo);
         if (errorUpload) throw errorUpload;
 
@@ -213,6 +219,7 @@ export default function FormularioMaterialRedes({ materialId }) {
 
       await guardarImagenes(id, artes, 'arte');
       await guardarImagenes(id, fotos, 'foto');
+      await guardarImagenes(id, catalogo, 'catalogo');
 
       router.push('/redes-sociales');
     } catch (err) {
@@ -226,8 +233,9 @@ export default function FormularioMaterialRedes({ materialId }) {
       <div className={estilos.galeria}>
         {lista.map((item, i) => (
           <div key={item.clave} className={estilos.miniatura}>
-            <img src={item.url} alt={`${tipo === 'arte' ? 'Arte' : 'Fotografía'} ${i + 1}`} />
+            <img src={item.url} alt={`${{ arte: 'Arte', foto: 'Fotografía', catalogo: 'Imagen del catálogo' }[tipo]} ${i + 1}`} />
             {tipo === 'arte' && i === 0 && <span className={estilos.etiquetaCaratula}>Carátula</span>}
+            {tipo === 'catalogo' && i === 0 && <span className={estilos.etiquetaCaratula}>Resumen</span>}
             <div className={estilos.miniaturaAcciones}>
               <button
                 type="button"
@@ -389,6 +397,15 @@ export default function FormularioMaterialRedes({ materialId }) {
         <h2 className={estilos.seccionTitulo}>Fotografías</h2>
         <p className={estilos.ayuda}>Aparecen en el carrusel después de los artes.</p>
         {renderGaleria(fotos, setFotos, 'foto')}
+      </section>
+
+      <section className={estilos.seccion}>
+        <h2 className={estilos.seccionTitulo}>Catálogo público, sin logo</h2>
+        <p className={estilos.ayuda}>
+          Es lo que ven los asesores de afuera. Sube primero el resumen y después las fotos, todas sin logo ni teléfono.
+          Si no hay ninguna, el inmueble no aparece en el catálogo.
+        </p>
+        {renderGaleria(catalogo, setCatalogo, 'catalogo')}
       </section>
 
       <section className={estilos.seccion}>
