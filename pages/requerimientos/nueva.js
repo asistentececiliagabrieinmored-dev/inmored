@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { useUsuarioActual } from '../../lib/useUsuarioActual';
 import { InmueblesParaOfrecer } from '../../components/Coincidencias';
 import { normalizarTelefono } from '../../lib/whatsapp';
+import { cargarConversacion, vincularConversacion } from '../../lib/conversaciones';
 
 export default function NuevoRequerimiento() {
   const router = useRouter();
@@ -25,6 +26,10 @@ export default function NuevoRequerimiento() {
   const [dormitoriosMin, setDormitoriosMin] = useState('');
   const [descripcion, setDescripcion] = useState('');
 
+  // Cuando viene de "Convertir" en una conversación (?conversacion=ID).
+  const [conversacion, setConversacion] = useState(null);
+  const [avisoVinculo, setAvisoVinculo] = useState('');
+
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [exito, setExito] = useState(false);
@@ -39,6 +44,17 @@ export default function NuevoRequerimiento() {
     }
     cargarCatalogos();
   }, [cargandoUsuario, sesion]);
+
+  useEffect(() => {
+    if (!router.isReady || !sesion || !router.query.conversacion) return;
+    cargarConversacion(router.query.conversacion).then(({ conversacion: c }) => {
+      if (!c) return;
+      setConversacion(c);
+      setNombreRequerimiento(c.nombre);
+      setClienteTelefono(c.telefono || '');
+      setDescripcion(c.detalle || '');
+    });
+  }, [router.isReady, sesion]);
 
   async function cargarCatalogos() {
     const [{ data: tiposInm }, { data: tiposTrans }, { data: zonasData }] = await Promise.all([
@@ -56,6 +72,8 @@ export default function NuevoRequerimiento() {
   }
 
   function handleNuevoRegistro() {
+    setConversacion(null);
+    setAvisoVinculo('');
     setNombreRequerimiento('');
     setClienteTelefono('');
     setTipoInmuebleId('');
@@ -97,7 +115,7 @@ export default function NuevoRequerimiento() {
       const { data: requerimiento, error: errorInsert } = await supabase
         .from('requerimientos')
         .insert({
-          asesor_id: usuario.id,
+          asesor_id: conversacion?.responsable_id || usuario.id,
           nombre_requerimiento: nombreRequerimiento,
           cliente_telefono: clienteTelefono.trim() || null,
           tipo_inmueble_id: tipoInmuebleId || null,
@@ -119,6 +137,10 @@ export default function NuevoRequerimiento() {
           .from('requerimiento_zonas')
           .insert(zonasSeleccionadas.map((zonaId) => ({ requerimiento_id: requerimiento.id, zona_id: zonaId })));
         if (errorZonas) throw errorZonas;
+      }
+
+      if (conversacion && !(await vincularConversacion(conversacion.id, { requerimientoId: requerimiento.id }))) {
+        setAvisoVinculo('El requerimiento se guardó, pero no quedó unido a la conversación. Avísale a Romano.');
       }
 
       const { data: sesionActual } = await supabase.auth.getSession();
@@ -166,6 +188,13 @@ export default function NuevoRequerimiento() {
                 : 'No hay coincidencias todavía, pero te vamos a avisar apenas aparezca algo.'}
             </p>
           </div>
+
+          {avisoVinculo && <p className="error-text" role="alert" style={{ marginTop: 12 }}>{avisoVinculo}</p>}
+          {conversacion && (
+            <a href={`/conversaciones/${conversacion.id}`} className="btn-secondary" style={{ marginTop: 12 }}>
+              Volver a la conversación con {conversacion.nombre}
+            </a>
+          )}
 
           <div style={{ marginTop: 16 }}>
             <InmueblesParaOfrecer

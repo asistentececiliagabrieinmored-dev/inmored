@@ -182,3 +182,11 @@ Este es un diseño conceptual — si en algún momento se pide avanzar con esto,
 - Al volver de WhatsApp la app pregunta "¿Enviaste el mensaje?"; con "Sí" guarda `fecha_ultimo_envio` y `canal_ultimo_envio`, y una coincidencia nueva pasa a "Ofrecido".
 - Seguimiento: "Ofrecido" con más de `DIAS_SEGUIMIENTO` (3) días desde el último contacto. Aviso en Inicio y filtro "Dar seguimiento" en Coincidencias (`?filtro=seguimiento`).
 - El mensaje usa tipo, operación, zona, ambientes y precio. No incluye dirección exacta, nombre interno ni contacto de otra inmobiliaria.
+
+## Conversaciones (2026-12-29)
+
+- Registro manual de contactos, sin Chatwoot: `pages/conversaciones/*`, `components/Conversaciones.js`, `lib/conversaciones.js`. SQL: `supabase/conversaciones.sql` (correr ANTES de publicar el código).
+- Tablas `conversaciones` (responsable, etapa, próximo paso con fecha) y `conversacion_avances` (historial). La app solo las lee; todo lo que escribe pasa por funciones (`registrar_conversacion`, `anotar_avance_conversacion`, `editar_conversacion`, `vincular_conversacion`) para que el historial siempre quede con autor y fecha.
+- Cada persona ve las suyas; `ve_todas_conversaciones()` = gerente de operaciones o `puede_eliminar_inmuebles` (Romano y Cecilia). Un WhatsApp no puede tener dos conversaciones abiertas.
+- Convertir: `/requerimientos/nueva?conversacion=ID` y `/inmuebles/nueva-solicitud?conversacion=ID` cargan nombre, WhatsApp y detalle. Un trigger en `coincidencias` anota en el historial lo que se ofrece y pasa la etapa a Ofrecido.
+- En la barra del celular, Conversaciones reemplaza a Requerimientos, que está en "Más".

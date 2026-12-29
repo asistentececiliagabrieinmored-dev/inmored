@@ -4,6 +4,9 @@ import { supabase } from '../lib/supabaseClient';
 import { useUsuarioActual } from '../lib/useUsuarioActual';
 import { Etiqueta } from '../components/Coincidencias';
 import { necesitaSeguimiento } from '../lib/whatsapp';
+import { Icono } from '../components/Conversaciones';
+import { PASOS, cargarConversaciones, estaAtrasada, fechaCercana, textoDe } from '../lib/conversaciones';
+import estilosConv from '../styles/Conversaciones.module.css';
 
 // Página de Inicio: resumen del día (coincidencias nuevas, aprobaciones
 // pendientes, requerimientos activos, inmuebles disponibles), atajos para
@@ -31,6 +34,46 @@ function Tarjeta({ numero, texto, href, color }) {
   );
 }
 
+// Conversaciones con el próximo paso para hoy o atrasado. Cada persona ve las
+// suyas; Romano y Cecilia, las de todos (lo decide la base de datos).
+function ConversacionesDeHoy({ lista, usuarioId }) {
+  const atrasadas = lista.filter((c) => estaAtrasada(c)).length;
+  return (
+    <div className="card" style={{ padding: 14 }}>
+      <div className={estilosConv.fila} style={{ marginBottom: 8 }}>
+        <h3 className={estilosConv.titulo}>Conversaciones para hoy</h3>
+        {atrasadas > 0 && (
+          <span style={{ fontSize: 13, fontWeight: 700, color: '#b3261e', whiteSpace: 'nowrap' }}>
+            {atrasadas} {atrasadas === 1 ? 'atrasada' : 'atrasadas'}
+          </span>
+        )}
+      </div>
+      {lista.length === 0 && <p className={estilosConv.detalle}>No hay pendientes para hoy.</p>}
+      {lista.slice(0, 5).map((c) => (
+        <a key={c.id} href={`/conversaciones/${c.id}`} className={`${estilosConv.pendiente} ${estaAtrasada(c) ? estilosConv.pasoAtrasado : ''}`}>
+          <Icono nombre={c.proximo_paso} tamano={22} />
+          <span>
+            <b>{c.nombre}</b>
+            <small>
+              {textoDe(PASOS, c.proximo_paso)}
+              {c.responsable_id !== usuarioId && c.responsable?.nombre ? ` · ${c.responsable.nombre}` : ''}
+            </small>
+          </span>
+          <em>{fechaCercana(c.proximo_paso_fecha)}</em>
+        </a>
+      ))}
+      <div className={estilosConv.botones} style={{ marginTop: 8 }}>
+        <a href="/conversaciones" className={estilosConv.boton}>
+          {lista.length > 5 ? `Ver las ${lista.length}` : 'Ver todas'}
+        </a>
+        <a href="/conversaciones/nueva" className={`${estilosConv.boton} ${estilosConv.principal}`}>
+          + Nueva
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function Inicio() {
   const router = useRouter();
   const { cargando: cargandoUsuario, sesion, usuario, rolNombre } = useUsuarioActual();
@@ -38,6 +81,7 @@ export default function Inicio() {
 
   const [numeros, setNumeros] = useState({});
   const [ultimas, setUltimas] = useState([]);
+  const [conversaciones, setConversaciones] = useState(null); // null: cargando o sin activar
 
   useEffect(() => {
     if (cargandoUsuario) return;
@@ -49,6 +93,8 @@ export default function Inicio() {
   }, [cargandoUsuario, sesion]);
 
   async function cargar() {
+    cargarConversaciones({ soloHoy: true }).then(({ lista, error }) => setConversaciones(error ? null : lista));
+
     const mios = !esGerente && usuario?.id;
 
     let consultaCoincidencias = supabase
@@ -151,6 +197,8 @@ export default function Inicio() {
             </div>
           </a>
         )}
+
+        {conversaciones && <ConversacionesDeHoy lista={conversaciones} usuarioId={usuario?.id} />}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
           <Tarjeta

@@ -4,8 +4,8 @@ import { supabase } from '../lib/supabaseClient';
 import { useResumenNavegacion } from '../lib/useResumenNavegacion';
 import estilos from '../styles/NavegacionMovil.module.css';
 
-// Navegación para el celular: barra fija abajo (Inicio, Inmuebles,
-// Coincidencias, Requerimientos, Más; Redes y Aprobaciones van en "Más") y
+// Navegación para el celular: barra fija abajo (Inicio,
+// Conversaciones, Coincidencias, Inmuebles, Más; el resto va en "Más") y
 // botón "Cargar" en los listados. En computadora no se
 // ve (lo oculta el CSS a partir de 761 px de ancho).
 
@@ -14,6 +14,8 @@ const RUTAS_SIN_NAVEGACION = ['/', '/login', '/privacidad', '/terminos'];
 
 // Listados donde aparece el botón flotante "Cargar".
 const RUTAS_CON_CARGAR = ['/inmuebles', '/requerimientos', '/referencias', '/redes-sociales'];
+// En Conversaciones el botón va directo al registro.
+const RUTA_CONVERSACIONES = '/conversaciones';
 
 const ICONOS = {
   inicio: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -23,6 +25,7 @@ const ICONOS = {
   redes: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15.5 9.5h.01',
   tareas: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
   aprobar: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6',
+  conversaciones: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 10h8M8 13h5',
   mas: 'M4 7h16M4 12h16M4 17h16',
   referencias: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   solicitud: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9 14h6',
@@ -35,6 +38,7 @@ const ICONOS = {
 const CARGAS = [
   { nombre: 'Nueva solicitud de captación', detalle: 'Pasa por aprobación del gerente', href: '/inmuebles/nueva-solicitud', icono: 'solicitud', principal: true },
   { nombre: 'Carga histórica', href: '/inmuebles/carga-historica', icono: 'historica' },
+  { nombre: 'Nueva conversación', href: '/conversaciones/nueva', icono: 'conversaciones' },
   { nombre: 'Nuevo requerimiento', href: '/requerimientos/nueva', icono: 'requerimientos' },
   { nombre: 'Nueva referencia externa', href: '/referencias/nueva', icono: 'referencias' },
   { nombre: 'Material para Redes Sociales', href: '/redes-sociales/nuevo', icono: 'redes' },
@@ -53,7 +57,7 @@ export default function NavegacionMovil() {
   const ruta = router.pathname;
   const oculta = RUTAS_SIN_NAVEGACION.includes(ruta) || ruta.startsWith('/api');
 
-  const { email, esGerente, pendientes, nuevas, devueltas } = useResumenNavegacion(!oculta, ruta);
+  const { email, esGerente, pendientes, nuevas, devueltas, conversaciones } = useResumenNavegacion(!oculta, ruta);
   const [hoja, setHoja] = useState(null); // 'cargar' | 'mas' | null
 
   // Tocar el logo "InmoRed" de la barra de arriba lleva al Inicio.
@@ -84,11 +88,11 @@ export default function NavegacionMovil() {
 
   const pestanas = [
     { nombre: 'Inicio', href: '/inicio', icono: 'inicio', activa: activa('/inicio'), contador: devueltas },
-    { nombre: 'Inmuebles', href: '/inmuebles', icono: 'inmuebles', activa: activa('/inmuebles') },
+    { nombre: 'Convers.', href: '/conversaciones', icono: 'conversaciones', activa: activa('/conversaciones'), contador: conversaciones },
     { nombre: 'Coincid.', href: '/coincidencias', icono: 'coincidencias', activa: activa('/coincidencias'), contador: nuevas },
-    { nombre: 'Requerim.', href: '/requerimientos', icono: 'requerimientos', activa: activa('/requerimientos') },
+    { nombre: 'Inmuebles', href: '/inmuebles', icono: 'inmuebles', activa: activa('/inmuebles') },
   ];
-  const masActiva = activa('/mis-tareas') || activa('/referencias') || activa('/redes-sociales') || activa('/aprobaciones');
+  const masActiva = activa('/mis-tareas') || activa('/requerimientos') || activa('/referencias') || activa('/redes-sociales') || activa('/aprobaciones');
 
   const conCargar = RUTAS_CON_CARGAR.includes(ruta);
 
@@ -99,6 +103,13 @@ export default function NavegacionMovil() {
           <Icono nombre="mas_simbolo" tamano={22} />
           Cargar
         </button>
+      )}
+
+      {ruta === RUTA_CONVERSACIONES && (
+        <a href="/conversaciones/nueva" className={estilos.botonCargar} style={{ color: '#ffffff', background: '#06416a', textDecoration: 'none' }}>
+          <Icono nombre="mas_simbolo" tamano={22} />
+          Nueva
+        </a>
       )}
 
       <nav className={estilos.barra} aria-label="Menú principal" style={{ gridTemplateColumns: `repeat(${pestanas.length + 1}, minmax(0, 1fr))` }}>
@@ -168,6 +179,10 @@ export default function NavegacionMovil() {
                     </span>
                   </a>
                 )}
+                <a href="/requerimientos" className={estilos.opcion}>
+                  <Icono nombre="requerimientos" />
+                  <span className={estilos.opcionTitulo}>Requerimientos</span>
+                </a>
                 <a href="/redes-sociales" className={estilos.opcion}>
                   <Icono nombre="redes" />
                   <span className={estilos.opcionTitulo}>Redes Sociales</span>

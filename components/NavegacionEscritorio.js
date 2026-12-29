@@ -4,7 +4,7 @@ import { useResumenNavegacion } from '../lib/useResumenNavegacion';
 
 // Barra de navegación para computadora (más de 760 px de ancho): reemplaza la
 // barra azul de cada página con una sola barra común: logo (lleva al Inicio),
-// Inicio, Inmuebles, Coincidencias, Requerimientos, Redes, Aprobaciones
+// Inicio, Inmuebles, Coincidencias, Conversaciones, Requerimientos, Redes, Aprobaciones
 // (solo gerente) y Cerrar sesión. En el celular no se ve: ahí está la barra de
 // abajo (NavegacionMovil).
 
@@ -38,7 +38,7 @@ export default function NavegacionEscritorio() {
   const router = useRouter();
   const ruta = router.pathname;
   const oculta = RUTAS_SIN_NAVEGACION.includes(ruta) || ruta.startsWith('/api');
-  const { email, esGerente, pendientes, nuevas, devueltas } = useResumenNavegacion(!oculta, ruta);
+  const { email, esGerente, pendientes, nuevas, devueltas, conversaciones } = useResumenNavegacion(!oculta, ruta);
 
   if (oculta) return null;
 
@@ -48,6 +48,7 @@ export default function NavegacionEscritorio() {
     { nombre: 'Mis tareas', href: '/mis-tareas', contador: devueltas },
     { nombre: 'Inmuebles', href: '/inmuebles' },
     { nombre: 'Coincidencias', href: '/coincidencias', contador: nuevas },
+    { nombre: 'Conversaciones', href: '/conversaciones', contador: conversaciones },
     { nombre: 'Requerimientos', href: '/requerimientos' },
     { nombre: 'Redes', href: '/redes-sociales' },
   ];

@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import { sincronizarCarpetaDrive } from '../lib/driveCliente';
 import { comprimirImagen } from '../lib/comprimirImagen';
 import { cargarHistorial, formatearFecha } from '../lib/historialCaptacion';
+import { cargarConversacion, vincularConversacion } from '../lib/conversaciones';
 import HistorialRevision from './HistorialRevision';
 
 // Formulario de solicitud de captación. Lo usan:
@@ -80,6 +81,10 @@ export default function FormularioSolicitudCaptacion({ solicitudId = null }) {
   const [exito, setExito] = useState(false);
   const [carpetaDrive, setCarpetaDrive] = useState(null); // { url } o { error }
 
+  // Cuando viene de "Convertir" en una conversación (?conversacion=ID).
+  const [conversacion, setConversacion] = useState(null);
+  const [avisoVinculo, setAvisoVinculo] = useState('');
+
   useEffect(() => {
     async function iniciar() {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -99,6 +104,15 @@ export default function FormularioSolicitudCaptacion({ solicitudId = null }) {
       setTiposTransaccion(tiposTrans || []);
 
       if (modoCorreccion) await cargarSolicitud(tiposTrans || []);
+      else if (router.query.conversacion) {
+        const { conversacion: c } = await cargarConversacion(router.query.conversacion);
+        if (c) {
+          setConversacion(c);
+          setPropietarioNombre(c.nombre);
+          setPropietarioTelefono(c.telefono || '');
+          setDescripcion(c.detalle || '');
+        }
+      }
       setCargandoSesion(false);
     }
     if (router.isReady) iniciar();
@@ -261,6 +275,11 @@ export default function FormularioSolicitudCaptacion({ solicitudId = null }) {
       .single();
     if (errorSolicitud) throw errorSolicitud;
 
+    // Se une antes de subir documentos: si una subida falla, la solicitud ya existe.
+    if (conversacion && !(await vincularConversacion(conversacion.id, { solicitudId: nueva.id }))) {
+      setAvisoVinculo('La solicitud se guardó, pero no quedó unida a la conversación. Avísale a Romano.');
+    }
+
     await subirDocumentos(nueva.id);
 
     // Crear la carpeta de la captación en Google Drive. Si falla, la
@@ -365,6 +384,12 @@ export default function FormularioSolicitudCaptacion({ solicitudId = null }) {
               <p>
                 Tu solicitud de captación quedó registrada con estado <b>pendiente</b>. El gerente de
                 operaciones tiene 48 horas para revisarla.
+              </p>
+            )}
+            {avisoVinculo && <p style={{ color: '#b3261e' }}>{avisoVinculo}</p>}
+            {conversacion && (
+              <p>
+                <a href={`/conversaciones/${conversacion.id}`}>Volver a la conversación con {conversacion.nombre}</a>
               </p>
             )}
             {!modoCorreccion && carpetaDrive?.url && (
